@@ -1,33 +1,109 @@
 {
-  "buildCommand": "npx tsx scripts/generate-sitemap.ts && vite build",
+  "buildCommand": "npx tsx scripts/generate-sitemap.ts && vite build && node scripts/make-404.mjs",
   "outputDirectory": "dist",
   "framework": "vite",
   "headers": [
     {
       "source": "/(.*)",
       "headers": [
-        { "key": "X-Content-Type-Options", "value": "nosniff" },
-        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
-        { "key": "X-Frame-Options", "value": "SAMEORIGIN" },
-        { "key": "Content-Security-Policy", "value": "frame-ancestors 'self'" },
-        { "key": "Permissions-Policy", "value": "camera=(), geolocation=(), payment=(), microphone=(self)" }
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "SAMEORIGIN"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "frame-ancestors 'self'"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), geolocation=(), payment=(), microphone=(self)"
+        }
+      ]
+    },
+    {
+      "source": "/assets/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
       ]
     }
   ],
   "redirects": [
     {
       "source": "/:path((?!api/).*)",
-      "has": [{ "type": "host", "value": "acafis-canada.vercel.app" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "acafis-canada.vercel.app"
+        }
+      ],
       "destination": "https://www.acafis.ca/:path",
+      "permanent": true
+    },
+    {
+      "source": "/contact",
+      "destination": "/adhesion",
+      "permanent": true
+    },
+    {
+      "source": "/en/contact",
+      "destination": "/en/adhesion",
+      "permanent": true
+    },
+    {
+      "source": "/projets",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/en/projets",
+      "destination": "/en",
       "permanent": true
     }
   ],
   "crons": [
-    { "path": "/api/admin/keepalive", "schedule": "0 9 * * *" }
+    {
+      "path": "/api/admin/keepalive",
+      "schedule": "0 9 * * *"
+    }
   ],
   "rewrites": [
     {
-      "source": "/((?!api/|sitemap\\.xml|robots\\.txt).*)",
+      "source": "/en",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/:page(espace-jeune|programme|media|mission-service|acafis-mentor|bureau|temoignages|adhesion|espace-membre|mon-espace-membre|politique-confidentialite|mentions-legales|admin)",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/en/:page(espace-jeune|programme|media|mission-service|acafis-mentor|bureau|temoignages|adhesion|espace-membre|mon-espace-membre|politique-confidentialite|mentions-legales|admin)",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/admin/connexion",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/en/admin/connexion",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/reclamer/:token",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/en/reclamer/:token",
       "destination": "/index.html"
     }
   ]
