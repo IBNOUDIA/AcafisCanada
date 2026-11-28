@@ -59,6 +59,13 @@ import {
   handleAdminPlanningTaskSave,
   handleAdminPlanningTaskDelete,
 } from "./src/server/planningHandlers";
+import {
+  handleAdminPartnersList,
+  handleAdminPartnerSave,
+  handleAdminPartnerDelete,
+  handleAdminPartnerInteractionAdd,
+  handleAdminPartnerInteractionDelete,
+} from "./src/server/partnerHandlers";
 
 dotenv.config();
 
@@ -321,6 +328,28 @@ app.post("/api/admin/planning-task-save", async (req, res) => {
 });
 app.post("/api/admin/planning-task-delete", async (req, res) => {
   const result = await handleAdminPlanningTaskDelete(req.body);
+  res.status(result.status).json(result.body);
+});
+
+// Partenariats (fiches, ententes, historique des échanges)
+app.post("/api/admin/partners-list", async (req, res) => {
+  const result = await handleAdminPartnersList(req.body);
+  res.status(result.status).json(result.body);
+});
+app.post("/api/admin/partners-save", async (req, res) => {
+  const result = await handleAdminPartnerSave(req.body);
+  res.status(result.status).json(result.body);
+});
+app.post("/api/admin/partners-delete", async (req, res) => {
+  const result = await handleAdminPartnerDelete(req.body);
+  res.status(result.status).json(result.body);
+});
+app.post("/api/admin/partners-interaction-add", async (req, res) => {
+  const result = await handleAdminPartnerInteractionAdd(req.body);
+  res.status(result.status).json(result.body);
+});
+app.post("/api/admin/partners-interaction-delete", async (req, res) => {
+  const result = await handleAdminPartnerInteractionDelete(req.body);
   res.status(result.status).json(result.body);
 });
 

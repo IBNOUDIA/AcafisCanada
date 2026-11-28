@@ -632,3 +632,47 @@ create table if not exists planning_tasks (
 
 create index if not exists planning_tasks_due_on_idx on planning_tasks (due_on);
 alter table planning_tasks enable row level security;
+
+-- ---------------------------------------------------------------------------
+-- Partenariats (Bureau Exécutif) : fiche de chaque partenaire, entente et
+-- échéance de renouvellement, prochaine action, historique des échanges.
+-- Admin seulement (service role, pas d'accès public).
+-- ---------------------------------------------------------------------------
+create table if not exists partners (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  category text not null default 'communautaire'
+    check (category in ('communautaire', 'institution', 'commanditaire', 'media', 'fournisseur', 'autre')),
+  status text not null default 'actif' check (status in ('prospect', 'actif', 'en_pause', 'termine')),
+  website text,
+  description text,
+  contact_name text,
+  contact_role text,
+  contact_email text,
+  contact_phone text,
+  agreement text,
+  agreement_ends_on date,
+  next_action text,
+  next_action_on date,
+  owner text,
+  created_by_email text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists partners_name_idx on partners (lower(name));
+alter table partners enable row level security;
+
+create table if not exists partner_interactions (
+  id uuid primary key default gen_random_uuid(),
+  partner_id uuid not null references partners (id) on delete cascade,
+  occurred_on date not null,
+  kind text not null default 'reunion' check (kind in ('reunion', 'courriel', 'appel', 'evenement', 'autre')),
+  summary text not null,
+  created_by_email text,
+  created_by_name text,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists partner_interactions_partner_idx on partner_interactions (partner_id, occurred_on desc);
+alter table partner_interactions enable row level security;

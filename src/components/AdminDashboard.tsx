@@ -14,6 +14,7 @@ import {
   Clock,
   Laptop,
   CalendarDays,
+  Handshake,
   MapPin,
   Lock,
   LockOpen,
@@ -25,6 +26,7 @@ import {
 } from "lucide-react";
 import { AdminSurveys } from "./surveys/AdminSurveys";
 import { AdminPlanning } from "./planning/AdminPlanning";
+import { AdminPartners } from "./partners/AdminPartners";
 import { AdminMessages } from "./AdminMessages";
 import { useTranslation, TranslationKey } from "../i18n/translations";
 import { useLanguage } from "../i18n/LanguageContext";
@@ -105,7 +107,7 @@ interface AdminWorkshop {
   guests: AdminGuest[];
 }
 
-type Tab = "members" | "messages" | "family" | "workshops" | "planning" | "surveys" | "documents" | "settings";
+type Tab = "members" | "messages" | "family" | "workshops" | "planning" | "partners" | "surveys" | "documents" | "settings";
 
 const SHARED_MAILBOX_WEBMAIL_URL = "https://privateemail.com";
 
@@ -716,6 +718,7 @@ export const AdminDashboard: React.FC = () => {
     { id: "family", label: t("admin.tabFamily"), icon: <Baby className="w-4 h-4" /> },
     { id: "workshops", label: t("admin.tabWorkshops"), icon: <Laptop className="w-4 h-4" /> },
     { id: "planning", label: t("admin.tabPlanning"), icon: <CalendarDays className="w-4 h-4" /> },
+    { id: "partners", label: t("admin.tabPartners"), icon: <Handshake className="w-4 h-4" /> },
     { id: "surveys", label: t("admin.tabSurveys"), icon: <ClipboardList className="w-4 h-4" /> },
     { id: "messages", label: t("admin.tabMessages"), icon: <Send className="w-4 h-4" /> },
     { id: "documents", label: t("admin.tabDocuments"), icon: <FileText className="w-4 h-4" /> },
@@ -1468,6 +1471,8 @@ export const AdminDashboard: React.FC = () => {
         )}
 
         {tab === "planning" && <AdminPlanning token={session.token} />}
+
+        {tab === "partners" && <AdminPartners token={session.token} />}
 
         {tab === "surveys" && <AdminSurveys token={session.token} />}
 
