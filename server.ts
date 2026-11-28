@@ -52,6 +52,13 @@ import {
   handleAdminSurveyAnnounce,
 } from "./src/server/surveyHandlers";
 import { handleAdminMessagesList, handleAdminMessageSend } from "./src/server/messageHandlers";
+import {
+  handleAdminPlanningList,
+  handleAdminPlanningEventSave,
+  handleAdminPlanningEventDelete,
+  handleAdminPlanningTaskSave,
+  handleAdminPlanningTaskDelete,
+} from "./src/server/planningHandlers";
 
 dotenv.config();
 
@@ -292,6 +299,28 @@ app.post("/api/admin/messages-list", async (req, res) => {
 
 app.post("/api/admin/messages-send", async (req, res) => {
   const result = await handleAdminMessageSend(req.body);
+  res.status(result.status).json(result.body);
+});
+
+// Planification (calendrier, réunions, tâches du Bureau)
+app.post("/api/admin/planning-list", async (req, res) => {
+  const result = await handleAdminPlanningList(req.body);
+  res.status(result.status).json(result.body);
+});
+app.post("/api/admin/planning-event-save", async (req, res) => {
+  const result = await handleAdminPlanningEventSave(req.body);
+  res.status(result.status).json(result.body);
+});
+app.post("/api/admin/planning-event-delete", async (req, res) => {
+  const result = await handleAdminPlanningEventDelete(req.body);
+  res.status(result.status).json(result.body);
+});
+app.post("/api/admin/planning-task-save", async (req, res) => {
+  const result = await handleAdminPlanningTaskSave(req.body);
+  res.status(result.status).json(result.body);
+});
+app.post("/api/admin/planning-task-delete", async (req, res) => {
+  const result = await handleAdminPlanningTaskDelete(req.body);
   res.status(result.status).json(result.body);
 });
 
