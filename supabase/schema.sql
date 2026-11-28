@@ -587,3 +587,48 @@ end;
 $$;
 
 revoke execute on function submit_survey_response(uuid, text, jsonb) from public, anon, authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Planification (Bureau Exécutif) : calendrier de l'Association, réunions
+-- (ordre du jour + procès-verbal) et tâches du Bureau. Visible et modifiable
+-- uniquement depuis le tableau de bord admin (service role, pas d'accès public).
+-- ---------------------------------------------------------------------------
+create table if not exists planning_events (
+  id uuid primary key default gen_random_uuid(),
+  title text not null,
+  -- 'evenement' = activité de l'Association, 'reunion' = réunion du Bureau ou AG,
+  -- 'echeance' = date limite (dépôt, renouvellement, demande de subvention...).
+  kind text not null default 'evenement' check (kind in ('evenement', 'reunion', 'echeance')),
+  starts_on date not null,
+  start_time text check (start_time is null or start_time ~ '^[0-2][0-9]:[0-5][0-9]$'),
+  ends_on date,
+  location text,
+  status text not null default 'propose' check (status in ('propose', 'confirme', 'termine', 'annule')),
+  owner text,
+  description text,
+  agenda text,
+  minutes text,
+  created_by_email text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint planning_events_dates_check check (ends_on is null or ends_on >= starts_on)
+);
+
+create index if not exists planning_events_starts_on_idx on planning_events (starts_on);
+alter table planning_events enable row level security;
+
+create table if not exists planning_tasks (
+  id uuid primary key default gen_random_uuid(),
+  title text not null,
+  details text,
+  owner text,
+  due_on date,
+  status text not null default 'a_faire' check (status in ('a_faire', 'en_cours', 'termine')),
+  event_id uuid references planning_events (id) on delete set null,
+  created_by_email text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists planning_tasks_due_on_idx on planning_tasks (due_on);
+alter table planning_tasks enable row level security;

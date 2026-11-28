@@ -29,6 +29,13 @@ import {
   handleAdminSurveyAnnounce,
 } from "../../src/server/surveyHandlers.js";
 import { handleAdminMessagesList, handleAdminMessageSend } from "../../src/server/messageHandlers.js";
+import {
+  handleAdminPlanningList,
+  handleAdminPlanningEventSave,
+  handleAdminPlanningEventDelete,
+  handleAdminPlanningTaskSave,
+  handleAdminPlanningTaskDelete,
+} from "../../src/server/planningHandlers.js";
 import { getClientIp } from "../../src/server/requestIp.js";
 
 // A single catch-all function for every /api/admin/* route — the Vercel
@@ -193,6 +200,31 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
     case "messages-send": {
       const result = await handleAdminMessageSend(body);
+      res.status(result.status).json(result.body);
+      return;
+    }
+    case "planning-list": {
+      const result = await handleAdminPlanningList(body);
+      res.status(result.status).json(result.body);
+      return;
+    }
+    case "planning-event-save": {
+      const result = await handleAdminPlanningEventSave(body);
+      res.status(result.status).json(result.body);
+      return;
+    }
+    case "planning-event-delete": {
+      const result = await handleAdminPlanningEventDelete(body);
+      res.status(result.status).json(result.body);
+      return;
+    }
+    case "planning-task-save": {
+      const result = await handleAdminPlanningTaskSave(body);
+      res.status(result.status).json(result.body);
+      return;
+    }
+    case "planning-task-delete": {
+      const result = await handleAdminPlanningTaskDelete(body);
       res.status(result.status).json(result.body);
       return;
     }
