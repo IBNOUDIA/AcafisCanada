@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   ChevronDown,
@@ -101,6 +101,17 @@ export const AdminPartners: React.FC<{ token: string }> = ({ token }) => {
   const [draft, setDraft] = useState<InteractionDraft>({ occurredOn: today, kind: "reunion", summary: "" });
   const [error, setError] = useState("");
   const [loaded, setLoaded] = useState(false);
+  const editorRef = useRef<HTMLFormElement>(null);
+
+  // Le formulaire s'ouvre en haut de l'onglet : on y fait défiler la page et on
+  // place le curseur dans le premier champ, sinon le clic sur « Modifier »
+  // semble sans effet quand la liste a été défilée.
+  const editorKey = editor ? editor.id ?? "new" : null;
+  useEffect(() => {
+    if (!editorKey || !editorRef.current) return;
+    editorRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
+    editorRef.current.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: true });
+  }, [editorKey]);
 
   const post = async (action: string, body: Record<string, unknown>) => {
     const response = await fetch(`/api/admin/${action}`, {
@@ -252,7 +263,7 @@ export const AdminPartners: React.FC<{ token: string }> = ({ token }) => {
 
       {/* ------------------------------------------------------------ éditeur */}
       {editor && (
-        <form onSubmit={save} className="p-4 rounded-xl border border-emerald-200 bg-emerald-50/40 space-y-3">
+        <form ref={editorRef} onSubmit={save} className="p-4 rounded-xl border border-emerald-200 bg-emerald-50/40 space-y-3 scroll-mt-4">
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="sm:col-span-2">{field("name", "partners.field.name", { required: true, maxLength: 200 })}</div>
             <div>
