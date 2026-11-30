@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   CalendarDays,
@@ -95,6 +95,24 @@ export const AdminPlanning: React.FC<{ token: string }> = ({ token }) => {
   const [openNotes, setOpenNotes] = useState<Set<string>>(new Set());
   const [error, setError] = useState("");
   const [loaded, setLoaded] = useState(false);
+  const eventFormRef = useRef<HTMLFormElement>(null);
+  const taskFormRef = useRef<HTMLFormElement>(null);
+
+  // Les formulaires s'ouvrent en haut de l'onglet : on y fait défiler la page et
+  // on place le curseur dans le premier champ (sinon « Modifier » semble inactif).
+  const revealForm = (form: HTMLFormElement | null) => {
+    if (!form) return;
+    form.scrollIntoView({ behavior: "smooth", block: "start" });
+    form.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: true });
+  };
+  const eventEditorKey = eventEditor ? eventEditor.id ?? "new" : null;
+  const taskEditorKey = taskEditor ? taskEditor.id ?? `new-${taskEditor.eventId}` : null;
+  useEffect(() => {
+    if (eventEditorKey) revealForm(eventFormRef.current);
+  }, [eventEditorKey]);
+  useEffect(() => {
+    if (taskEditorKey) revealForm(taskFormRef.current);
+  }, [taskEditorKey]);
 
   const post = async (action: string, body: Record<string, unknown>) => {
     const response = await fetch(`/api/admin/${action}`, {
@@ -331,7 +349,7 @@ export const AdminPlanning: React.FC<{ token: string }> = ({ token }) => {
 
       {/* ------------------------------------------------ éditeur d'événement */}
       {eventEditor && (
-        <form onSubmit={saveEvent} className="p-4 rounded-xl border border-emerald-200 bg-emerald-50/40 space-y-3">
+        <form ref={eventFormRef} onSubmit={saveEvent} className="p-4 rounded-xl border border-emerald-200 bg-emerald-50/40 space-y-3 scroll-mt-4">
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="sm:col-span-2">
               <label className={LABEL}>{t("planning.field.title")}</label>
@@ -471,7 +489,7 @@ export const AdminPlanning: React.FC<{ token: string }> = ({ token }) => {
 
       {/* --------------------------------------------------- éditeur de tâche */}
       {taskEditor && (
-        <form onSubmit={saveTask} className="p-4 rounded-xl border border-emerald-200 bg-emerald-50/40 space-y-3">
+        <form ref={taskFormRef} onSubmit={saveTask} className="p-4 rounded-xl border border-emerald-200 bg-emerald-50/40 space-y-3 scroll-mt-4">
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="sm:col-span-2">
               <label className={LABEL}>{t("planning.field.title")}</label>
