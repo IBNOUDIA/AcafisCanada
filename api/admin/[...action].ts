@@ -36,6 +36,13 @@ import {
   handleAdminPlanningTaskSave,
   handleAdminPlanningTaskDelete,
 } from "../../src/server/planningHandlers.js";
+import {
+  handleAdminPartnersList,
+  handleAdminPartnerSave,
+  handleAdminPartnerDelete,
+  handleAdminPartnerInteractionAdd,
+  handleAdminPartnerInteractionDelete,
+} from "../../src/server/partnerHandlers.js";
 import { getClientIp } from "../../src/server/requestIp.js";
 
 // A single catch-all function for every /api/admin/* route — the Vercel
@@ -225,6 +232,31 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
     case "planning-task-delete": {
       const result = await handleAdminPlanningTaskDelete(body);
+      res.status(result.status).json(result.body);
+      return;
+    }
+    case "partners-list": {
+      const result = await handleAdminPartnersList(body);
+      res.status(result.status).json(result.body);
+      return;
+    }
+    case "partners-save": {
+      const result = await handleAdminPartnerSave(body);
+      res.status(result.status).json(result.body);
+      return;
+    }
+    case "partners-delete": {
+      const result = await handleAdminPartnerDelete(body);
+      res.status(result.status).json(result.body);
+      return;
+    }
+    case "partners-interaction-add": {
+      const result = await handleAdminPartnerInteractionAdd(body);
+      res.status(result.status).json(result.body);
+      return;
+    }
+    case "partners-interaction-delete": {
+      const result = await handleAdminPartnerInteractionDelete(body);
       res.status(result.status).json(result.body);
       return;
     }
