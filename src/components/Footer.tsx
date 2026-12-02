@@ -2,6 +2,7 @@ import React from "react";
 import { Link } from "react-router-dom";
 import {
   Facebook,
+  Linkedin,
   Mail,
   MapPin,
   ExternalLink,
@@ -137,6 +138,15 @@ export const Footer: React.FC<FooterProps> = ({
               >
                 <WhatsAppIcon className="w-4 h-4 text-emerald-400" />
                 <span>WhatsApp</span>
+              </a>
+              <a
+                href="https://www.linkedin.com/company/acafis-canada"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-900 hover:bg-sky-900/60 border border-slate-800 hover:border-sky-600/80 text-slate-200 hover:text-white transition-all text-xs font-semibold cursor-pointer"
+              >
+                <Linkedin className="w-4 h-4 text-sky-400" />
+                <span>LinkedIn</span>
               </a>
             </div>
           </div>
