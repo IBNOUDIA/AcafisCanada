@@ -55,6 +55,7 @@ import {
   handleAdminResendReceipt,
   handleAdminPaymentReminder,
 } from "../../src/server/eventPaymentHandlers.js";
+import { handleAdminAssistantChat, handleAdminAssistantPreview } from "../../src/server/adminAssistantHandlers.js";
 import { getClientIp } from "../../src/server/requestIp.js";
 
 // A single catch-all function for every /api/admin/* route — the Vercel
@@ -319,6 +320,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
     case "payments-remind": {
       const result = await handleAdminPaymentReminder(body);
+      res.status(result.status).json(result.body);
+      return;
+    }
+    case "assistant-chat": {
+      const result = await handleAdminAssistantChat(body);
+      res.status(result.status).json(result.body);
+      return;
+    }
+    case "assistant-preview": {
+      const result = await handleAdminAssistantPreview(body);
       res.status(result.status).json(result.body);
       return;
     }

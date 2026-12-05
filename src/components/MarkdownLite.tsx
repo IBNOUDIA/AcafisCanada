@@ -6,8 +6,12 @@ import React from "react";
 // "**"/"$$" symbols. Deliberately not a full Markdown parser — just enough
 // for this chat bubble, so we avoid pulling in a markdown library.
 
-function renderInline(text: string, keyPrefix: string): React.ReactNode[] {
-  const normalized = text
+// latex = false : les « $ » restent tels quels (montants en dollars dans les
+// rapports de Kocc Barma Bureau).
+export function renderInline(text: string, keyPrefix: string, latex = true): React.ReactNode[] {
+  const normalized = !latex
+    ? text
+    : text
     .replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}/g, "$1/$2")
     .replace(/\\sqrt\{([^{}]*)\}/g, "√$1")
     .replace(/\$\$?(.*?)\$\$?/g, "$1");

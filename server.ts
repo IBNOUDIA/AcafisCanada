@@ -80,13 +80,14 @@ import {
   handlePublicPaidEvents,
   handlePaidEventRegister,
 } from "./src/server/eventPaymentHandlers";
+import { handleAdminAssistantChat, handleAdminAssistantPreview } from "./src/server/adminAssistantHandlers";
 
 dotenv.config();
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 
-app.use(express.json());
+app.use(express.json({ limit: "5mb" }));
 
 // Health check
 app.get("/api/health", (_req, res) => {
@@ -414,6 +415,16 @@ app.post("/api/admin/payments-resend-receipt", async (req, res) => {
 });
 app.post("/api/admin/payments-remind", async (req, res) => {
   const result = await handleAdminPaymentReminder(req.body);
+  res.status(result.status).json(result.body);
+});
+
+// Kocc Barma Bureau (assistant IA de l'espace admin)
+app.post("/api/admin/assistant-chat", async (req, res) => {
+  const result = await handleAdminAssistantChat(req.body);
+  res.status(result.status).json(result.body);
+});
+app.post("/api/admin/assistant-preview", async (req, res) => {
+  const result = await handleAdminAssistantPreview(req.body);
   res.status(result.status).json(result.body);
 });
 

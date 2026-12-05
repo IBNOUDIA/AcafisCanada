@@ -24,11 +24,13 @@ import {
   Send,
   Search,
   Wallet,
+  Sparkles,
 } from "lucide-react";
 import { AdminSurveys } from "./surveys/AdminSurveys";
 import { AdminPlanning } from "./planning/AdminPlanning";
 import { AdminPartners } from "./partners/AdminPartners";
 import { AdminPayments } from "./payments/AdminPayments";
+import { AdminAssistant } from "./assistant/AdminAssistant";
 import { AdminMessages } from "./AdminMessages";
 import { useTranslation, TranslationKey } from "../i18n/translations";
 import { useLanguage } from "../i18n/LanguageContext";
@@ -119,6 +121,7 @@ type Tab =
   | "partners"
   | "surveys"
   | "documents"
+  | "assistant"
   | "settings";
 
 const SHARED_MAILBOX_WEBMAIL_URL = "https://privateemail.com";
@@ -735,6 +738,7 @@ export const AdminDashboard: React.FC = () => {
     { id: "surveys", label: t("admin.tabSurveys"), icon: <ClipboardList className="w-4 h-4" /> },
     { id: "messages", label: t("admin.tabMessages"), icon: <Send className="w-4 h-4" /> },
     { id: "documents", label: t("admin.tabDocuments"), icon: <FileText className="w-4 h-4" /> },
+    { id: "assistant", label: t("admin.tabAssistant"), icon: <Sparkles className="w-4 h-4" /> },
     { id: "settings", label: t("admin.tabSettings"), icon: <Settings className="w-4 h-4" /> },
   ];
 
@@ -1484,6 +1488,8 @@ export const AdminDashboard: React.FC = () => {
         )}
 
         {tab === "payments" && <AdminPayments token={session.token} />}
+
+        {tab === "assistant" && <AdminAssistant token={session.token} adminName={session.name || session.email} />}
 
         {tab === "planning" && <AdminPlanning token={session.token} />}
 
