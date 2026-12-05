@@ -3,6 +3,7 @@ import { verifyAdminSession } from "./adminHandlers.js";
 import { getResendClient, EMAIL_FROM } from "./email.js";
 import { isValidEmail } from "./validation.js";
 import { checkRateLimit, RATE_LIMIT_ERROR } from "./rateLimit.js";
+import { verifyMember } from "./handlers.js";
 import { isIsoDate, isTimeOfDay } from "../lib/planning.js";
 import {
   AdminEventRegistration,
@@ -319,8 +320,8 @@ export interface PaidEventRegisterBody {
   fullName?: string;
   email?: string;
   phone?: string;
-  isMember?: boolean;
-  memberId?: string;
+  // Tarif membre : session de l'Espace Membre (connexion par courriel + code).
+  memberSession?: { email?: string; sessionToken?: string } | null;
   adults?: number;
   children?: number;
   // Piège à robots : champ caché qui doit rester vide.
@@ -344,7 +345,7 @@ export async function handlePaidEventRegister(
 
   if (data.website) return { status: 400, body: { error: "Requête invalide." } };
   const fullName = text(data.fullName, 120);
-  const email = (data.email || "").trim().toLowerCase();
+  let email = (data.email || "").trim().toLowerCase();
   const phone = text(data.phone, 25);
   const adults = data.adults;
   const children = data.children ?? 0;
@@ -364,19 +365,21 @@ export async function handlePaidEventRegister(
   const { data: event } = await supabase.from("paid_events").select("*").eq("id", data.eventId).maybeSingle();
   if (!event || event.status === "brouillon") return { status: 404, body: { code: "not_found", error: "Événement introuvable." } };
 
+  // Le tarif membre exige une session valide : le serveur ne se fie pas à une
+  // simple case cochée ni à un numéro de carte, qui se devinent.
   let memberId: string | null = null;
-  if (data.isMember) {
-    const member = await findMember(text(data.memberId, 40), email);
-    if (!member) {
+  if (data.memberSession) {
+    const session = await verifyMember(data.memberSession, ip);
+    if (session.status !== 200 || !session.body.member) {
       return {
-        status: 400,
-        body: {
-          code: "member_not_found",
-          error: "Numéro de membre introuvable. Vérifiez votre numéro de carte (ex. ACAFIS-0042) ou inscrivez-vous comme non-membre.",
-        },
+        status: 401,
+        body: { code: "session_expired", error: "Votre session membre a expiré. Reconnectez-vous avec un code reçu par courriel." },
       };
     }
-    memberId = member.member_id;
+    const member = session.body.member as { memberId: string; email: string };
+    memberId = member.memberId;
+    // L'inscription d'un membre se fait à l'adresse de son Espace Membre.
+    email = member.email.toLowerCase();
   }
 
   const amountDue = computeAmountDue(

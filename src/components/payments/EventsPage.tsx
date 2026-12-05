@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from "react";
-import { CalendarDays, CheckCircle2, Clock, Copy, MapPin, PartyPopper, Users } from "lucide-react";
+import { BadgeCheck, CalendarDays, CheckCircle2, Clock, Copy, KeyRound, MapPin, PartyPopper, Users } from "lucide-react";
 import { useTranslation } from "../../i18n/translations";
 import { PublicPaidEvent, computeAmountDue, formatEventDate, formatMoney } from "../../lib/eventPayments";
+import { MEMBER_STORAGE_KEY, memberAuth } from "../../lib/memberSession";
+import type { MemberRecord } from "../../types";
 
 const INPUT = "w-full px-3 py-2.5 rounded-lg border border-slate-300 bg-white text-sm text-slate-900";
 const LABEL = "block text-xs font-semibold text-slate-700 mb-1";
@@ -32,13 +34,163 @@ const CopyButton: React.FC<{ value: string }> = ({ value }) => {
   );
 };
 
+function readStoredMember(): MemberRecord | null {
+  try {
+    const raw = localStorage.getItem(MEMBER_STORAGE_KEY);
+    const member = raw ? (JSON.parse(raw) as MemberRecord) : null;
+    return member?.sessionToken ? member : null;
+  } catch {
+    return null;
+  }
+}
+
+// Connexion membre sans quitter la page, comme l'Espace Membre : courriel, puis
+// code à 6 chiffres reçu par courriel. La session est enregistrée comme celle
+// de l'Espace Membre, donc le membre y est aussi connecté.
+const MemberLoginInline: React.FC<{ onLoggedIn: (member: MemberRecord) => void }> = ({ onLoggedIn }) => {
+  const { t } = useTranslation();
+  const [step, setStep] = useState<"email" | "code">("email");
+  const [email, setEmail] = useState("");
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const post = async (body: Record<string, unknown>) => {
+    const response = await fetch("/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || t("authModal.errorGeneric"));
+    return data;
+  };
+
+  const requestCode = async (resend = false) => {
+    if (!email) return;
+    setError("");
+    setNotice("");
+    setBusy(true);
+    try {
+      await post({ email });
+      setStep("code");
+      setCode("");
+      if (resend) setNotice(t("authModal.codeResent"));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const verifyCode = async () => {
+    setError("");
+    setNotice("");
+    setBusy(true);
+    try {
+      const data = await post({ email, code });
+      const member: MemberRecord = { ...data.member, sessionToken: data.sessionToken };
+      localStorage.setItem(MEMBER_STORAGE_KEY, JSON.stringify(member));
+      onLoggedIn(member);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // Pas de <form> imbriqué : Entrée déclenche l'étape en cours.
+  const onEnter = (action: () => void) => (e: React.KeyboardEvent) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      action();
+    }
+  };
+
+  return (
+    <div className="space-y-2 p-3 rounded-xl bg-emerald-50 border border-emerald-200">
+      <p className="flex items-center gap-2 text-sm font-semibold text-emerald-900">
+        <KeyRound className="w-4 h-4" />
+        {t("events.loginTitle")}
+      </p>
+      {step === "email" ? (
+        <>
+          <p className="text-xs text-slate-600">{t("authModal.desc")}</p>
+          <div className="flex gap-2">
+            <input
+              type="email"
+              autoComplete="email"
+              aria-label={t("authModal.labelEmail")}
+              placeholder={t("authModal.labelEmail")}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              onKeyDown={onEnter(() => requestCode())}
+              className={INPUT}
+            />
+            <button
+              type="button"
+              disabled={busy || !email}
+              onClick={() => requestCode()}
+              className="shrink-0 px-3 py-2 rounded-lg text-sm font-bold text-white bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 cursor-pointer"
+            >
+              {busy ? t("authModal.sendingCode") : t("authModal.sendCodeBtn")}
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="text-xs text-slate-600">{t("authModal.codeSentDesc").replace("{email}", email)}</p>
+          <div className="flex gap-2">
+            <input
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={6}
+              aria-label={t("authModal.labelCode")}
+              placeholder="123456"
+              value={code}
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+              onKeyDown={onEnter(verifyCode)}
+              className={`${INPUT} font-mono tracking-widest`}
+            />
+            <button
+              type="button"
+              disabled={busy || code.length !== 6}
+              onClick={verifyCode}
+              className="shrink-0 px-3 py-2 rounded-lg text-sm font-bold text-white bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 cursor-pointer"
+            >
+              {busy ? t("authModal.loggingIn") : t("authModal.loginBtn")}
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-3 text-xs">
+            <button type="button" onClick={() => setStep("email")} className="text-sky-800 hover:underline cursor-pointer">
+              {t("authModal.changeEmail")}
+            </button>
+            <button type="button" disabled={busy} onClick={() => requestCode(true)} className="text-sky-800 hover:underline cursor-pointer">
+              {t("authModal.resendCode")}
+            </button>
+          </div>
+        </>
+      )}
+      {notice && <p className="text-xs text-emerald-800">{notice}</p>}
+      {error && (
+        <p role="alert" className="text-xs font-semibold text-red-700">
+          {error}
+        </p>
+      )}
+      <p className="text-xs text-slate-500">{t("authModal.noEmailHelp")}</p>
+    </div>
+  );
+};
+
 const RegistrationForm: React.FC<{ event: PublicPaidEvent }> = ({ event }) => {
   const { t, lang } = useTranslation();
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
-  const [isMember, setIsMember] = useState(false);
-  const [memberId, setMemberId] = useState("");
+  // Membre connecté (session de l'Espace Membre) : seul cas où le tarif membre s'applique.
+  const [member, setMember] = useState<MemberRecord | null>(null);
+  const [wantsMember, setWantsMember] = useState(false);
   const [adults, setAdults] = useState("1");
   const [children, setChildren] = useState("0");
   const [website, setWebsite] = useState("");
@@ -46,6 +198,27 @@ const RegistrationForm: React.FC<{ event: PublicPaidEvent }> = ({ event }) => {
   const [error, setError] = useState("");
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
 
+  const applyMember = (m: MemberRecord) => {
+    setMember(m);
+    setWantsMember(true);
+    setFullName((prev) => prev || `${m.firstName} ${m.lastName}`.trim());
+    setEmail(m.email);
+    setPhone((prev) => prev || m.phone || "");
+  };
+
+  useEffect(() => {
+    const stored = readStoredMember();
+    if (stored) applyMember(stored);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const forgetMember = () => {
+    localStorage.removeItem(MEMBER_STORAGE_KEY);
+    setMember(null);
+    setEmail("");
+  };
+
+  const isMember = member !== null;
   const adultCount = Math.max(0, Number(adults) || 0);
   const childCount = Math.max(0, Number(children) || 0);
   const total = computeAmountDue(event, isMember, adultCount, childCount);
@@ -68,8 +241,7 @@ const RegistrationForm: React.FC<{ event: PublicPaidEvent }> = ({ event }) => {
           fullName,
           email,
           phone,
-          isMember,
-          memberId: isMember ? memberId : "",
+          memberSession: member ? memberAuth(member) : null,
           adults: adultCount,
           children: childCount,
           website,
@@ -82,8 +254,9 @@ const RegistrationForm: React.FC<{ event: PublicPaidEvent }> = ({ event }) => {
           full: t("events.errorFull"),
           duplicate: t("events.errorDuplicate"),
           closed: t("events.errorClosed"),
-          member_not_found: t("events.errorMember"),
+          session_expired: t("events.errorSession"),
         };
+        if (data.code === "session_expired") forgetMember();
         setError((data.code && known[data.code]) || (lang === "fr" && data.error) || t("events.errorGeneric"));
         return;
       }
@@ -163,7 +336,18 @@ const RegistrationForm: React.FC<{ event: PublicPaidEvent }> = ({ event }) => {
           <label className={LABEL} htmlFor={`email-${event.id}`}>
             {t("events.email")}
           </label>
-          <input id={`email-${event.id}`} required type="email" maxLength={254} autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className={INPUT} />
+          <input
+            id={`email-${event.id}`}
+            required
+            type="email"
+            maxLength={254}
+            autoComplete="email"
+            readOnly={isMember}
+            title={isMember ? t("events.memberEmailLocked") : undefined}
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className={`${INPUT} ${isMember ? "bg-slate-100 text-slate-600" : ""}`}
+          />
         </div>
         <div>
           <label className={LABEL} htmlFor={`phone-${event.id}`}>
@@ -173,41 +357,41 @@ const RegistrationForm: React.FC<{ event: PublicPaidEvent }> = ({ event }) => {
         </div>
       </div>
 
-      <fieldset className="space-y-2">
-        <legend className={LABEL}>{t("events.memberQuestion")}</legend>
-        <div className="flex flex-wrap gap-2">
-          {[
-            { value: true, label: t("events.memberYes") },
-            { value: false, label: t("events.memberNo") },
-          ].map((option) => (
-            <label
-              key={String(option.value)}
-              className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-sm cursor-pointer ${
-                isMember === option.value ? "border-emerald-600 bg-emerald-50 font-semibold text-emerald-900" : "border-slate-300 bg-white text-slate-700"
-              }`}
-            >
-              <input type="radio" name={`member-${event.id}`} checked={isMember === option.value} onChange={() => setIsMember(option.value)} />
-              {option.label}
-            </label>
-          ))}
+      {member ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-sm">
+          <p className="flex items-center gap-2 text-emerald-900">
+            <BadgeCheck className="w-4 h-4 shrink-0" />
+            <span>
+              {t("events.loggedInAs")} <strong>{`${member.firstName} ${member.lastName}`.trim()}</strong> ({member.memberId}) —{" "}
+              {t("events.memberPriceApplied")}
+            </span>
+          </p>
+          <button type="button" onClick={forgetMember} className="text-xs text-sky-800 hover:underline cursor-pointer">
+            {t("events.notYou")}
+          </button>
         </div>
-        {isMember && (
-          <div>
-            <label className={LABEL} htmlFor={`member-id-${event.id}`}>
-              {t("events.memberId")}
-            </label>
-            <input
-              id={`member-id-${event.id}`}
-              maxLength={40}
-              placeholder="ACAFIS-0042"
-              value={memberId}
-              onChange={(e) => setMemberId(e.target.value)}
-              className={INPUT}
-            />
-            <p className="text-xs text-slate-500 mt-1">{t("events.memberIdHint")}</p>
+      ) : (
+        <fieldset className="space-y-2">
+          <legend className={LABEL}>{t("events.memberQuestion")}</legend>
+          <div className="flex flex-wrap gap-2">
+            {[
+              { value: true, label: t("events.memberYes") },
+              { value: false, label: t("events.memberNo") },
+            ].map((option) => (
+              <label
+                key={String(option.value)}
+                className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-sm cursor-pointer ${
+                  wantsMember === option.value ? "border-emerald-600 bg-emerald-50 font-semibold text-emerald-900" : "border-slate-300 bg-white text-slate-700"
+                }`}
+              >
+                <input type="radio" name={`member-${event.id}`} checked={wantsMember === option.value} onChange={() => setWantsMember(option.value)} />
+                {option.label}
+              </label>
+            ))}
           </div>
-        )}
-      </fieldset>
+          {wantsMember && <MemberLoginInline onLoggedIn={applyMember} />}
+        </fieldset>
+      )}
 
       <div className="grid gap-3 grid-cols-2">
         <div>
@@ -234,9 +418,10 @@ const RegistrationForm: React.FC<{ event: PublicPaidEvent }> = ({ event }) => {
           {error}
         </p>
       )}
+      {wantsMember && !member && <p className="text-xs font-semibold text-amber-800">{t("events.loginFirst")}</p>}
       <button
         type="submit"
-        disabled={sending}
+        disabled={sending || (wantsMember && !member)}
         className="w-full px-4 py-3 rounded-xl text-sm font-bold bg-sun hover:bg-amber-300 disabled:opacity-60 text-forest cursor-pointer"
       >
         {sending ? t("events.sending") : t("events.submit")}

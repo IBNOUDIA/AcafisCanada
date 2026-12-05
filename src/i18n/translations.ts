@@ -1003,8 +1003,6 @@ const fr = {
   "events.memberQuestion": "Êtes-vous membre d'ACAFIS Canada ?",
   "events.memberYes": "Oui, je suis membre",
   "events.memberNo": "Non",
-  "events.memberId": "Numéro de carte de membre",
-  "events.memberIdHint": "Il figure sur votre carte (ex. ACAFIS-0042). Sinon, laissez vide : nous vous retrouverons avec votre courriel.",
   "events.adults": "Adultes",
   "events.children": "Enfants",
   "events.total": "Total à payer",
@@ -1015,7 +1013,6 @@ const fr = {
   "events.errorFull": "Il ne reste pas assez de places.",
   "events.errorDuplicate": "Cette adresse courriel est déjà inscrite à cet événement. Écrivez à infos@acafis.ca pour modifier votre inscription.",
   "events.errorClosed": "Les inscriptions à cet événement sont fermées.",
-  "events.errorMember": "Numéro de membre introuvable. Vérifiez votre numéro, ou inscrivez-vous comme non-membre.",
   "events.errorGeneric": "L'inscription n'a pas pu être envoyée. Réessayez dans un instant.",
   "events.successTitle": "Inscription enregistrée !",
   "events.successText": "Un courriel récapitulatif a été envoyé à {email}. Il reste une étape : le paiement.",
@@ -1144,6 +1141,13 @@ const fr = {
   "pay.addedNotice": "Inscription ajoutée.",
   "pay.errorPrice": "Montant invalide (ex. 45 ou 45,50).",
   "pay.popupBlocked": "Le navigateur a bloqué la fenêtre du reçu : autorisez les fenêtres surgissantes pour acafis.ca.",
+  "events.loginTitle": "Connectez-vous pour obtenir le tarif membre",
+  "events.loggedInAs": "Connecté·e :",
+  "events.memberPriceApplied": "tarif membre appliqué",
+  "events.notYou": "Ce n'est pas vous ?",
+  "events.memberEmailLocked": "Le courriel de votre Espace Membre",
+  "events.loginFirst": "Connectez-vous ci-dessus, ou choisissez « Non » pour vous inscrire au tarif non-membre.",
+  "events.errorSession": "Votre session membre a expiré : reconnectez-vous avec un nouveau code.",
 };
 
 const en: typeof fr = {
@@ -2142,8 +2146,6 @@ const en: typeof fr = {
   "events.memberQuestion": "Are you an ACAFIS Canada member?",
   "events.memberYes": "Yes, I'm a member",
   "events.memberNo": "No",
-  "events.memberId": "Membership card number",
-  "events.memberIdHint": "It's on your card (e.g. ACAFIS-0042). If you don't have it, leave it blank: we'll find you by your email.",
   "events.adults": "Adults",
   "events.children": "Children",
   "events.total": "Total to pay",
@@ -2154,7 +2156,6 @@ const en: typeof fr = {
   "events.errorFull": "There aren't enough spots left.",
   "events.errorDuplicate": "This email address is already registered for this event. Write to infos@acafis.ca to change your registration.",
   "events.errorClosed": "Registration for this event is closed.",
-  "events.errorMember": "Member number not found. Check your number, or register as a non-member.",
   "events.errorGeneric": "Your registration couldn't be sent. Please try again in a moment.",
   "events.successTitle": "Registration received!",
   "events.successText": "A summary email was sent to {email}. One step left: payment.",
@@ -2283,6 +2284,13 @@ const en: typeof fr = {
   "pay.addedNotice": "Registration added.",
   "pay.errorPrice": "Invalid amount (e.g. 45 or 45.50).",
   "pay.popupBlocked": "The browser blocked the receipt window: allow pop-ups for acafis.ca.",
+  "events.loginTitle": "Log in to get the member price",
+  "events.loggedInAs": "Logged in:",
+  "events.memberPriceApplied": "member price applied",
+  "events.notYou": "Not you?",
+  "events.memberEmailLocked": "Your Member Area email",
+  "events.loginFirst": "Log in above, or choose \"No\" to register at the non-member price.",
+  "events.errorSession": "Your member session expired: log in again with a new code.",
 };
 
 export const translations = { fr, en };
