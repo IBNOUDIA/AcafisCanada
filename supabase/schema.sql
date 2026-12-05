@@ -850,3 +850,43 @@ as $$
 $$;
 
 revoke execute on function next_paid_event_receipt(uuid) from public, anon, authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Rôles et droits du Bureau, comptes invités, journal d'activité.
+-- profile : préréglage de droits (gestionnaire = tout, toujours) ;
+-- permissions : onglets autorisés pour les autres profils (modifiables compte
+-- par compte). Les comptes existants deviennent Gestionnaire.
+-- ---------------------------------------------------------------------------
+alter table admins add column if not exists position text;
+alter table admins add column if not exists profile text not null default 'gestionnaire'
+  check (profile in ('gestionnaire', 'secretariat', 'tresorerie', 'activites', 'communication', 'personnalise'));
+alter table admins add column if not exists permissions text[] not null default '{}';
+alter table admins add column if not exists invited_by text;
+alter table admins add column if not exists last_login_at timestamptz;
+
+-- Invitation : lien envoyé par courriel, valable 7 jours, pour choisir son mot
+-- de passe. Seule l'empreinte SHA-256 du jeton est gardée.
+create table if not exists admin_invites (
+  token_hash text primary key,
+  admin_email text not null references admins (email) on delete cascade on update cascade,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  used_at timestamptz
+);
+create index if not exists admin_invites_email_idx on admin_invites (admin_email);
+alter table admin_invites enable row level security;
+
+-- Journal : qui a fait quoi, et quand (connexions, cotisations, membres,
+-- messages, sondages, comptes...). Lecture réservée aux Gestionnaires.
+create table if not exists admin_activity_log (
+  id bigserial primary key,
+  created_at timestamptz not null default now(),
+  admin_email text,
+  admin_name text,
+  action text not null,
+  target text,
+  details text
+);
+create index if not exists admin_activity_log_created_idx on admin_activity_log (created_at desc);
+create index if not exists admin_activity_log_email_idx on admin_activity_log (admin_email, created_at desc);
+alter table admin_activity_log enable row level security;

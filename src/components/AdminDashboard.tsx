@@ -24,11 +24,16 @@ import {
   Send,
   Search,
   Wallet,
+  UserCog,
+  ScrollText,
 } from "lucide-react";
 import { AdminSurveys } from "./surveys/AdminSurveys";
 import { AdminPlanning } from "./planning/AdminPlanning";
 import { AdminPartners } from "./partners/AdminPartners";
 import { AdminPayments } from "./payments/AdminPayments";
+import { AdminAccounts } from "./accounts/AdminAccounts";
+import { AdminJournal } from "./accounts/AdminJournal";
+import { ADMIN_PERMISSIONS } from "../lib/adminRoles";
 import { AdminMessages } from "./AdminMessages";
 import { useTranslation, TranslationKey } from "../i18n/translations";
 import { useLanguage } from "../i18n/LanguageContext";
@@ -119,6 +124,8 @@ type Tab =
   | "partners"
   | "surveys"
   | "documents"
+  | "accounts"
+  | "journal"
   | "settings";
 
 const SHARED_MAILBOX_WEBMAIL_URL = "https://privateemail.com";
@@ -242,11 +249,43 @@ export const AdminDashboard: React.FC = () => {
     }
   }, [session, navigate, localizePath]);
 
+  // Droits du compte : ceux de la session, rafraîchis auprès du serveur à
+  // l'ouverture (un Gestionnaire peut les avoir changés depuis la connexion).
+  // Le serveur les vérifie de toute façon à chaque action.
+  const permissions: string[] = session?.permissions ?? [...ADMIN_PERMISSIONS];
+  const can = (permission: string) => permissions.includes(permission);
+  const sessionToken = session?.token;
+
+  useEffect(() => {
+    if (!sessionToken) return;
+    fetch("/api/admin/me", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token: sessionToken }),
+    })
+      .then(async (res) => {
+        if (res.status === 401 || res.status === 403) {
+          localStorage.removeItem(ADMIN_SESSION_KEY);
+          setSession(null);
+          return;
+        }
+        if (!res.ok) return;
+        const me = await res.json();
+        setSession((prev) => {
+          if (!prev) return prev;
+          const next = { ...prev, name: me.name, profile: me.profile, permissions: me.permissions };
+          localStorage.setItem(ADMIN_SESSION_KEY, JSON.stringify(next));
+          return next;
+        });
+      })
+      .catch(() => {});
+  }, [sessionToken]);
+
   useEffect(() => {
     if (!session) return;
     const token = session.token;
 
-    fetch("/api/admin/members-list", {
+    if (can("members")) fetch("/api/admin/members-list", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ token }),
@@ -255,7 +294,7 @@ export const AdminDashboard: React.FC = () => {
       .then((data) => setMembers(data.members || []))
       .catch(() => {});
 
-    fetch("/api/admin/family-stats", {
+    if (can("family")) fetch("/api/admin/family-stats", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ token }),
@@ -264,7 +303,7 @@ export const AdminDashboard: React.FC = () => {
       .then((data) => setFamilyStats(data.stats || null))
       .catch(() => {});
 
-    fetch("/api/admin/documents-list", {
+    if (can("documents")) fetch("/api/admin/documents-list", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ token }),
@@ -273,8 +312,10 @@ export const AdminDashboard: React.FC = () => {
       .then((data) => setDocuments(data.documents || []))
       .catch(() => {});
 
-    loadWorkshops(token);
-  }, [session]);
+    if (can("workshops")) loadWorkshops(token);
+    // Rechargé quand les droits changent (réponse de « me »), pas à chaque rendu.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionToken, permissions.join(",")]);
 
   // Also re-run after actions that can move the waitlist (removing a seat,
   // raising capacity), since promotions happen server-side.
@@ -725,7 +766,7 @@ export const AdminDashboard: React.FC = () => {
     );
   }
 
-  const TABS: Array<{ id: Tab; label: string; icon: React.ReactNode }> = [
+  const ALL_TABS: Array<{ id: Tab; label: string; icon: React.ReactNode }> = [
     { id: "members", label: t("admin.tabMembers"), icon: <Users className="w-4 h-4" /> },
     { id: "family", label: t("admin.tabFamily"), icon: <Baby className="w-4 h-4" /> },
     { id: "workshops", label: t("admin.tabWorkshops"), icon: <Laptop className="w-4 h-4" /> },
@@ -735,8 +776,13 @@ export const AdminDashboard: React.FC = () => {
     { id: "surveys", label: t("admin.tabSurveys"), icon: <ClipboardList className="w-4 h-4" /> },
     { id: "messages", label: t("admin.tabMessages"), icon: <Send className="w-4 h-4" /> },
     { id: "documents", label: t("admin.tabDocuments"), icon: <FileText className="w-4 h-4" /> },
+    { id: "accounts", label: t("admin.tabAccounts"), icon: <UserCog className="w-4 h-4" /> },
+    { id: "journal", label: t("admin.tabJournal"), icon: <ScrollText className="w-4 h-4" /> },
     { id: "settings", label: t("admin.tabSettings"), icon: <Settings className="w-4 h-4" /> },
   ];
+  // Seuls les onglets permis au compte ; « Paramètres » (mot de passe) toujours.
+  const TABS = ALL_TABS.filter((tabDef) => tabDef.id === "settings" || can(tabDef.id));
+  const activeTab: Tab = TABS.some((tabDef) => tabDef.id === tab) ? tab : TABS[0].id;
 
   return (
     <section className="py-12 sm:py-16 bg-gradient-to-b from-slate-100 via-white to-slate-100 min-h-[70vh]">
@@ -782,7 +828,7 @@ export const AdminDashboard: React.FC = () => {
               key={tabDef.id}
               onClick={() => setTab(tabDef.id)}
               className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-                tab === tabDef.id
+                activeTab === tabDef.id
                   ? "bg-slate-900 text-white"
                   : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
               }`}
@@ -793,7 +839,7 @@ export const AdminDashboard: React.FC = () => {
           ))}
         </div>
 
-        {tab === "members" && (
+        {activeTab === "members" && (
           <div className="bg-white rounded-3xl shadow-sm border border-slate-200 p-6 overflow-x-auto">
             {(() => {
               const coopCount = members.filter((m) => m.isCoopMember).length;
@@ -1035,7 +1081,7 @@ export const AdminDashboard: React.FC = () => {
           </div>
         )}
 
-        {tab === "family" && (
+        {activeTab === "family" && (
           <div className="bg-white rounded-3xl shadow-sm border border-slate-200 p-6 space-y-5">
             <div>
               <h2 className="text-sm font-bold text-slate-900 font-display">{t("admin.familyStatsTitle")}</h2>
@@ -1084,7 +1130,7 @@ export const AdminDashboard: React.FC = () => {
           </div>
         )}
 
-        {tab === "workshops" && (
+        {activeTab === "workshops" && (
           <div className="bg-white rounded-3xl shadow-sm border border-slate-200 p-6 space-y-4">
             <h2 className="text-sm font-bold text-slate-900 font-display">{t("admin.workshopsTitle")}</h2>
 
@@ -1483,17 +1529,17 @@ export const AdminDashboard: React.FC = () => {
           </div>
         )}
 
-        {tab === "payments" && <AdminPayments token={session.token} />}
+        {activeTab === "payments" && <AdminPayments token={session.token} />}
 
-        {tab === "planning" && <AdminPlanning token={session.token} />}
+        {activeTab === "planning" && <AdminPlanning token={session.token} />}
 
-        {tab === "partners" && <AdminPartners token={session.token} />}
+        {activeTab === "partners" && <AdminPartners token={session.token} />}
 
-        {tab === "surveys" && <AdminSurveys token={session.token} />}
+        {activeTab === "surveys" && <AdminSurveys token={session.token} />}
 
-        {tab === "messages" && <AdminMessages token={session.token} />}
+        {activeTab === "messages" && <AdminMessages token={session.token} />}
 
-        {tab === "documents" && (
+        {activeTab === "documents" && (
           <div className="bg-white rounded-3xl shadow-sm border border-slate-200 p-6 space-y-4">
             <h2 className="text-sm font-bold text-slate-900 font-display">{t("admin.documentsTitle")}</h2>
 
@@ -1563,7 +1609,11 @@ export const AdminDashboard: React.FC = () => {
           </div>
         )}
 
-        {tab === "settings" && (
+        {activeTab === "accounts" && <AdminAccounts token={session.token} currentEmail={session.email} />}
+
+        {activeTab === "journal" && <AdminJournal token={session.token} />}
+
+        {activeTab === "settings" && (
           <div className="bg-white rounded-3xl shadow-sm border border-slate-200 p-6 space-y-4 max-w-md">
             <h2 className="text-sm font-bold text-slate-900 font-display">{t("admin.settingsTitle")}</h2>
             <form onSubmit={handleChangePassword} className="space-y-3">

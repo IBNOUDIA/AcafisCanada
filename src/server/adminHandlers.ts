@@ -5,6 +5,7 @@ import { checkRateLimit, RATE_LIMIT_ERROR } from "./rateLimit.js";
 import { isValidEmail } from "./validation.js";
 import { promoteWaitlist } from "./waitlist.js";
 import { getResendClient, EMAIL_FROM } from "./email.js";
+import { AdminPermission, effectivePermissions } from "../lib/adminRoles.js";
 
 interface HandlerResult<T> {
   status: number;
@@ -23,9 +24,11 @@ const ADMIN_SUSPENDED_ERROR =
 // into `admins` directly (see supabase/schema.sql).
 // ---------------------------------------------------------------------------
 
-interface AdminIdentity {
+export interface AdminIdentity {
   email: string;
   name: string;
+  profile: string;
+  permissions: AdminPermission[];
 }
 
 interface AdminSessionVerification {
@@ -76,7 +79,35 @@ export async function verifyAdminSession(token: string | undefined): Promise<Adm
     return { status: 403, error: ADMIN_SUSPENDED_ERROR };
   }
 
-  return { status: 200, admin: { email: admin.email, name: admin.name } };
+  return { status: 200, admin: identityFromRow(admin) };
+}
+
+export function identityFromRow(admin: Record<string, any>): AdminIdentity {
+  return {
+    email: admin.email,
+    name: admin.name,
+    profile: admin.profile ?? "gestionnaire",
+    permissions: effectivePermissions(admin.profile, admin.permissions),
+  };
+}
+
+// Session de 24 h, créée à la connexion ou à l'acceptation d'une invitation.
+export async function createAdminSession(email: string): Promise<string | null> {
+  const supabase = getSupabaseClient();
+  if (!supabase) return null;
+  const token = randomUUID();
+  const expiresAt = new Date(Date.now() + SESSION_TTL_HOURS * 60 * 60 * 1000).toISOString();
+  const { error } = await supabase.from("admin_sessions").insert({ token, admin_email: email, expires_at: expiresAt });
+  if (error) {
+    console.error("Admin session insert failed:", error);
+    return null;
+  }
+  // Colonne ajoutée par le bloc « Rôles et droits » : une erreur ici n'empêche pas la connexion.
+  await supabase.from("admins").update({ last_login_at: new Date().toISOString() }).eq("email", email).then(
+    () => undefined,
+    () => undefined
+  );
+  return token;
 }
 
 // ---------------------------------------------------------------------------
@@ -91,7 +122,9 @@ export interface AdminLoginBody {
 export async function handleAdminLogin(
   data: AdminLoginBody,
   ip: string
-): Promise<HandlerResult<{ token?: string; name?: string; email?: string; error?: string }>> {
+): Promise<
+  HandlerResult<{ token?: string; name?: string; email?: string; profile?: string; permissions?: AdminPermission[]; error?: string }>
+> {
   const { email, password } = data;
 
   if (!email || !isValidEmail(email) || !password) {
@@ -130,19 +163,10 @@ export async function handleAdminLogin(
     return { status: 403, body: { error: ADMIN_SUSPENDED_ERROR } };
   }
 
-  const token = randomUUID();
-  const expiresAt = new Date(Date.now() + SESSION_TTL_HOURS * 60 * 60 * 1000).toISOString();
+  const token = await createAdminSession(admin.email);
+  if (!token) return { status: 500, body: { error: "Erreur serveur, réessayez dans un instant." } };
 
-  const { error: insertError } = await supabase
-    .from("admin_sessions")
-    .insert({ token, admin_email: admin.email, expires_at: expiresAt });
-
-  if (insertError) {
-    console.error("Admin session insert failed:", insertError);
-    return { status: 500, body: { error: "Erreur serveur, réessayez dans un instant." } };
-  }
-
-  return { status: 200, body: { token, name: admin.name, email: admin.email } };
+  return { status: 200, body: { token, ...identityFromRow(admin) } };
 }
 
 export interface AdminChangePasswordBody {

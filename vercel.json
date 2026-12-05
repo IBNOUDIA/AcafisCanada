@@ -99,6 +99,14 @@
       "destination": "/index.html"
     },
     {
+      "source": "/admin/invitation",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/en/admin/invitation",
+      "destination": "/index.html"
+    },
+    {
       "source": "/reclamer/:token",
       "destination": "/index.html"
     },

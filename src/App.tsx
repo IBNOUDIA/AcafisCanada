@@ -36,6 +36,7 @@ const PrivacyPolicyPage = lazy(() => import("./components/PrivacyPolicyPage").th
 const LegalNoticePage = lazy(() => import("./components/LegalNoticePage").then((m) => ({ default: m.LegalNoticePage })));
 const ClaimProfilePage = lazy(() => import("./components/ClaimProfilePage").then((m) => ({ default: m.ClaimProfilePage })));
 const AdminLoginPage = lazy(() => import("./components/AdminLoginPage").then((m) => ({ default: m.AdminLoginPage })));
+const AdminInvitePage = lazy(() => import("./components/accounts/AdminInvitePage").then((m) => ({ default: m.AdminInvitePage })));
 const EventsPage = lazy(() => import("./components/payments/EventsPage").then((m) => ({ default: m.EventsPage })));
 const AdminDashboard = lazy(() => import("./components/AdminDashboard").then((m) => ({ default: m.AdminDashboard })));
 const PaymentDocumentsModal = lazy(() => import("./components/PaymentDocumentsModal").then((m) => ({ default: m.PaymentDocumentsModal })));
@@ -284,6 +285,8 @@ const AppShell: React.FC = () => {
                 {/* Admin dashboard — Bureau Exécutif only, reached by direct URL, not in the navbar */}
                 <Route path="/admin/connexion" element={<AdminLoginPage />} />
                 <Route path="/en/admin/connexion" element={<AdminLoginPage />} />
+                <Route path="/admin/invitation" element={<AdminInvitePage />} />
+                <Route path="/en/admin/invitation" element={<AdminInvitePage />} />
                 <Route path="/admin" element={<AdminDashboard />} />
                 <Route path="/en/admin" element={<AdminDashboard />} />
                 {/* Unknown paths: a "page not found" page (marked noindex), in whichever language prefix was used */}

@@ -8,7 +8,11 @@ Répondre et écrire en français ; l'interface du site est bilingue FR/EN.
 - React 19 + TypeScript + Vite + Tailwind 4 ; hébergé sur Vercel (projet `ibnoudias-projects/acafis-canada`, offre Hobby).
 - API : fonctions Vercel dans `api/`. L'offre Hobby limite à 12 fonctions : toutes les actions admin passent par
   le catch-all `api/admin/[...action].ts`, avec des noms d'action à **un seul segment** (`planning-list`, pas `planning/list`).
-- En local, `server.ts` (Express) reproduit les routes : toute nouvelle action doit être ajoutée **aux deux** endroits.
+- Actions admin : un seul routeur, `src/server/adminRouter.ts`, utilisé par la fonction Vercel et par `server.ts`
+  (Express, en local). Une nouvelle action s'ajoute à `ROUTES` dans ce fichier ; son droit (onglet) vient de
+  `permissionForAction` dans `src/lib/adminRoles.ts`. Le routeur vérifie la session et les droits du compte, puis
+  note au journal (`admin_activity_log`) toute action qui modifie quelque chose. Les autres routes (`api/members/...`)
+  restent à ajouter **aux deux** endroits.
 - Base : Supabase (Postgres), accès uniquement par la clé service role côté serveur. RLS activée sur toutes les tables, aucune politique publique.
 - Courriels : Resend (`src/server/email.ts`). Assistant Kocc Barma : Gemini (`src/server/handlers.ts`, modèle `gemini-3.8-flash`).
 - Limites de requêtes : `checkRateLimit()` dans `src/server/rateLimit.ts` (table `rate_limit_hits`).
