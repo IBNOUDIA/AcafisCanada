@@ -26,6 +26,7 @@ import {
   Wallet,
   UserCog,
   ScrollText,
+  Sparkles,
 } from "lucide-react";
 import { AdminSurveys } from "./surveys/AdminSurveys";
 import { AdminPlanning } from "./planning/AdminPlanning";
@@ -34,6 +35,7 @@ import { AdminPayments } from "./payments/AdminPayments";
 import { AdminAccounts } from "./accounts/AdminAccounts";
 import { AdminJournal } from "./accounts/AdminJournal";
 import { ADMIN_PERMISSIONS } from "../lib/adminRoles";
+import { AdminAssistant } from "./assistant/AdminAssistant";
 import { AdminMessages } from "./AdminMessages";
 import { useTranslation, TranslationKey } from "../i18n/translations";
 import { useLanguage } from "../i18n/LanguageContext";
@@ -124,6 +126,7 @@ type Tab =
   | "partners"
   | "surveys"
   | "documents"
+  | "assistant"
   | "accounts"
   | "journal"
   | "settings";
@@ -776,6 +779,7 @@ export const AdminDashboard: React.FC = () => {
     { id: "surveys", label: t("admin.tabSurveys"), icon: <ClipboardList className="w-4 h-4" /> },
     { id: "messages", label: t("admin.tabMessages"), icon: <Send className="w-4 h-4" /> },
     { id: "documents", label: t("admin.tabDocuments"), icon: <FileText className="w-4 h-4" /> },
+    { id: "assistant", label: t("admin.tabAssistant"), icon: <Sparkles className="w-4 h-4" /> },
     { id: "accounts", label: t("admin.tabAccounts"), icon: <UserCog className="w-4 h-4" /> },
     { id: "journal", label: t("admin.tabJournal"), icon: <ScrollText className="w-4 h-4" /> },
     { id: "settings", label: t("admin.tabSettings"), icon: <Settings className="w-4 h-4" /> },
@@ -1530,6 +1534,8 @@ export const AdminDashboard: React.FC = () => {
         )}
 
         {activeTab === "payments" && <AdminPayments token={session.token} />}
+
+        {activeTab === "assistant" && <AdminAssistant token={session.token} adminName={session.name || session.email} />}
 
         {activeTab === "planning" && <AdminPlanning token={session.token} />}
 

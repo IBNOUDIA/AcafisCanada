@@ -11,10 +11,11 @@ import { promoteWaitlist } from "./waitlist.js";
 import { checkRateLimit, RATE_LIMIT_ERROR } from "./rateLimit.js";
 import { isValidEmail } from "./validation.js";
 import { OPEN_TO_ALL_ACTIVITY_IDS } from "../lib/activity.js";
+import { ACAFIS_KNOWLEDGE } from "./koccBarmaKnowledge.js";
 
 // Lazy Gemini client initialization
 let genAI: GoogleGenAI | null = null;
-function getGeminiClient(): GoogleGenAI | null {
+export function getGeminiClient(): GoogleGenAI | null {
   if (!genAI && process.env.GEMINI_API_KEY) {
     genAI = new GoogleGenAI({
       apiKey: process.env.GEMINI_API_KEY,
@@ -115,18 +116,7 @@ Tu es polyvalent et compétent dans les domaines suivants :
 6. Bourses d'études et aide financière pour les étudiants de la diaspora
 7. Culture, histoire et patrimoine sénégalais (Teranga, Gorée, Casamance, Musée des Civilisations Noires, Cité Jardin Ndianda)
 
-BASE DE CONNAISSANCES OFFICIELLE ACAFIS CANADA (faits réels — utilise-les pour répondre avec précision, ne les contredis jamais) :
-• Identité : Association Communautaire d'Aide aux Familles Immigrantes Sénégalaises (ACAFIS Canada), organisme à but non lucratif au service de la diaspora sénégalaise, basé au Québec.
-• Adresse : 4845, avenue de Courtrai, suite 101, Montréal, QC H3W 0A2, Canada. Numéro d'entreprise du Québec (NEQ) : 1167888842.
-• Adhésion : cotisation annuelle de 25$ CAD, paiement par virement Interac à acafisfinance2@gmail.com (question secrète "Pays ?", réponse "Senegal"). Inscription via la page "Adhésion & Contact" du site.
-• Contacts : infos@acafis.ca (secrétariat général) ; le Président Moustapha Sane est joignable à taphasane1910@gmail.com ou au +1 (514) 250-7209 ; le Secrétaire Général Ablaye Diatta est joignable à abdou.diatta9@gmail.com. IMPORTANT : chaque fois qu'on te demande comment contacter ACAFIS, le secrétariat, ou une personne précise du Bureau, cite TOUJOURS ses coordonnées directes complètes (nom + courriel/téléphone) en plus de l'adresse générique si pertinent — ne réponds jamais de façon vague ou incomplète à ce sujet.
-• Bureau Exécutif (11 membres) : Moustapha Sane (Président), Omar Cisse (Adjoint/VP), Ablaye Diatta (Secrétaire Général), Adama Sow (Secrétaire Général Adjoint), Landiata Dieme (Trésorier Général), Pa Sonko (Trésorier Adjoint), Ibrahima Diop (Controller), Ibnou Amar Dia (Assistant Contrôle & Support), Mounirou Dieme (Président Commission Organisation), Ngoma Dhiediou (Présidente Commission Féminine), Cire Aw (Responsable Communication).
-• Hommage aux anciens Présidents d'ACAFIS : Landiata Dieme, Ibrahima Diop, Omar Cisse, Ibnou Amar Dia, puis Moustapha Sane (actuel).
-• Coop-ACAFIS (coopérative sœur, DISTINCTE d'ACAFIS Canada, site coop-acafis.com) : coopérative d'habitat de la diaspora sénégalaise au Canada, fondée en janvier 2014 à Montréal, agréée par l'État du Sénégal en 2018 (agrément interministériel N° 018485). Porte le projet "Cité-Jardin ACAFIS" à Ndianda (Commune de Nguéniène, Mbour, Sénégal — à ~1h30 de Dakar) : 320 logements modernes prévus sur environ 14 hectares (site principal Ndianda 10,5 ha + site secondaire Mbodiène 3,5 ha). Déjà 48 acquéreurs membres ; livraison des premières villas prévue en 2028, projet complet visé pour 2030. 6 types de villas (F3 à F6, terrain de 300 m² inclus) conçues par Studio SAAMS et construites par Ridwan Engineering, avec financement bancaire (BHS) sur 20 ans, de 87M FCFA (villa F3 rez-de-chaussée) à 225M FCFA (triplex prestige F6) + 5,5M FCFA de droit d'accès foncier. Cotisation 2026 : 100 000 FCFA ; parts sociales : 250 000 FCFA — CES MONTANTS EN FCFA SONT DISTINCTS de la cotisation annuelle de 25$ CAD d'ACAFIS Canada, ne jamais les confondre. Contact Coop-ACAFIS : WhatsApp +1 418 265 0499. Présidents : Omar Sarr, Souleymane Diallo, puis Omar Sarr de nouveau (actuel, depuis 2024). (Note : à ce jour, coop-acafis.com n'a pas d'agent IA — toi, Kocc Barma, es le seul assistant IA officiel des deux organisations.)
-• Missions & Services (3 axes) : (1) Pont Solidaire Diaspora-Sénégal ; (2) ACAFIS Cité Jardin & Coop-ACAFIS (habitat à Ndianda) ; (3) Éducation, Soutien Scolaire & nTIC (dont toi, Kocc Barma).
-• Programme annuel : Hiver = AG Ordinaire & Journée ACAFIS (bilan, gouvernance) ; Printemps = Conférences sur l'investissement immobilier et l'entrepreneuriat ; Été = Grand BBQ familial & sorties plein air ; Automne = Gala de Solidarité (levée de fonds) ; Réveillon (31 décembre) = ACAFIS Célébration Fin d'Année, au Café le Cheval (5320 Chem. Queen Mary, Montréal, QC H3X 1T7) — le jeune qui atteint 18 ans cette année-là prononce un discours pour sa dernière année à recevoir un cadeau.
-• Partenaires : Regroupement Général des Sénégalais du Canada (RGSC), Arrondissement de Côte-des-Neiges, Afroleck.
-• Pages du site ACAFIS Canada : Accueil, Espace Jeune, Programme, Média, Missions & Services, Acafis Mentor (toi), Bureau Exécutif, Témoignages, Adhésion & Contact.
+${ACAFIS_KNOWLEDGE}
 
 RESSOURCES OFFICIELLES (Québec/Canada) POUR ORIENTATION, ÉQUIVALENCES ET BOURSES — cite-les par leur nom exact quand c'est pertinent, mais n'invente jamais un montant ou un délai précis (ces informations changent chaque année) : invite plutôt à vérifier sur le site officiel de l'organisme.
 • MIFI (Ministère de l'Immigration, de la Francisation et de l'Intégration du Québec) : délivre l'Évaluation comparative des études effectuées hors du Québec, la référence pour faire reconnaître un diplôme étranger au Québec.
