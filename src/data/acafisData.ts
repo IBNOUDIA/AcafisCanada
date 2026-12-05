@@ -304,7 +304,7 @@ export const ANNUAL_PROGRAM: Activity[] = [
       "Notre grande tradition du 31 décembre : toutes les familles ACAFIS réunies pour accueillir la nouvelle année ensemble. Moment fort de la soirée, le jeune qui célèbre ses 18 ans cette année prononce un discours au nom des enfants, pour sa dernière année à recevoir un cadeau — une émotion partagée par toute la communauté.",
       "Our great December 31st tradition: every ACAFIS family gathered to welcome the new year together. The evening's highlight: the young person turning 18 that year gives a speech on behalf of the children, for their last year receiving a gift — a moment of emotion shared by the whole community."
     ),
-    location: "Café le Cheval — 5320 Chem. Queen Mary, Montréal, QC H3X 1T7",
+    location: "Vitamin Bar — 5320 Chem. Queen Mary, Montréal, QC H3X 1T7",
     tags: LA(
       ["Réveillon", "Famille", "Nouvel An", "Tradition"],
       ["New Year's Eve", "Family", "New Year", "Tradition"]

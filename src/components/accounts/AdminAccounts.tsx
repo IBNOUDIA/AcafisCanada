@@ -42,6 +42,7 @@ export const PERMISSION_LABEL_KEYS: Record<AdminPermission, TranslationKey> = {
   surveys: "admin.tabSurveys",
   messages: "admin.tabMessages",
   documents: "admin.tabDocuments",
+  assistant: "admin.tabAssistant",
   accounts: "admin.tabAccounts",
   journal: "admin.tabJournal",
 };

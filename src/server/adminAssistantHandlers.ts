@@ -74,8 +74,17 @@ function must<T>(result: { data: T | null; error: unknown }): T {
 }
 
 // Photographie de l'Association en totaux, recalculée à chaque demande.
-export async function buildOrgSnapshot(): Promise<string> {
+// Seules les sections des onglets permis au compte sont incluses : un profil
+// Activités n'obtient pas, par l'IA, les chiffres de la Trésorerie.
+export async function buildOrgSnapshot(permissions: readonly string[]): Promise<string> {
   const supabase = getSupabaseClient()!;
+  const allowed = new Set(permissions);
+  const skipped: string[] = [];
+  const sec = (permission: string, title: string, build: () => Promise<string[]>): Promise<string | null> => {
+    if (allowed.has(permission)) return section(title, build);
+    skipped.push(title);
+    return Promise.resolve(null);
+  };
   const today = torontoToday();
   const year = Number(today.slice(0, 4));
   const in90 = addDays(today, 90);
@@ -83,7 +92,7 @@ export async function buildOrgSnapshot(): Promise<string> {
   const ago90 = addDays(today, -90);
 
   const parts = await Promise.all([
-    section("Adhésions", async () => {
+    sec("members", "Adhésions", async () => {
       const members = must<Row[]>(
         await supabase.from("members").select("membership_year, payment_status, city, coop_interest, created_at")
       );
@@ -106,7 +115,7 @@ export async function buildOrgSnapshot(): Promise<string> {
       return lines;
     }),
 
-    section("Familles (recensement des enfants)", async () => {
+    sec("family", "Familles (recensement des enfants)", async () => {
       const children = must<Row[]>(await supabase.from("member_children").select("birth_year, gender"));
       if (!children.length) return [];
       const band = (c: Row) => {
@@ -122,7 +131,7 @@ export async function buildOrgSnapshot(): Promise<string> {
       ];
     }),
 
-    section("Activités (ateliers nTIC, sport, autres)", async () => {
+    sec("workshops", "Activités (ateliers nTIC, sport, autres)", async () => {
       const workshops = must<Row[]>(
         await supabase
           .from("workshops")
@@ -147,7 +156,7 @@ export async function buildOrgSnapshot(): Promise<string> {
       });
     }),
 
-    section("Événements payants (Réveillon...)", async () => {
+    sec("payments", "Événements payants (Réveillon...)", async () => {
       const events = must<Row[]>(
         await supabase
           .from("paid_events")
@@ -184,7 +193,7 @@ export async function buildOrgSnapshot(): Promise<string> {
       });
     }),
 
-    section("Planification du Bureau (réunions, événements, échéances)", async () => {
+    sec("planning", "Planification du Bureau (réunions, événements, échéances)", async () => {
       const events = must<Row[]>(
         await supabase
           .from("planning_events")
@@ -204,7 +213,7 @@ export async function buildOrgSnapshot(): Promise<string> {
       );
     }),
 
-    section("Tâches du Bureau non terminées", async () => {
+    sec("planning", "Tâches du Bureau non terminées", async () => {
       const tasks = must<Row[]>(
         await supabase
           .from("planning_tasks")
@@ -221,7 +230,7 @@ export async function buildOrgSnapshot(): Promise<string> {
       );
     }),
 
-    section("Partenaires", async () => {
+    sec("partners", "Partenaires", async () => {
       const partners = must<Row[]>(
         await supabase
           .from("partners")
@@ -237,7 +246,7 @@ export async function buildOrgSnapshot(): Promise<string> {
       );
     }),
 
-    section("Sondages", async () => {
+    sec("surveys", "Sondages", async () => {
       const surveys = must<Row[]>(
         await supabase.from("surveys").select("id, title, status, closes_at").neq("status", "draft").order("created_at", { ascending: false }).limit(10)
       );
@@ -255,7 +264,7 @@ export async function buildOrgSnapshot(): Promise<string> {
       return surveys.map((s) => `- ${clip(s.title, 120)} — ${s.status} — ${counts[s.id] || 0} participants`);
     }),
 
-    section("Communications envoyées aux membres (90 derniers jours)", async () => {
+    sec("messages", "Communications envoyées aux membres (90 derniers jours)", async () => {
       const messages = must<Row[]>(
         await supabase
           .from("member_messages")
@@ -268,7 +277,13 @@ export async function buildOrgSnapshot(): Promise<string> {
     }),
   ]);
 
-  return [`Données du site acafis.ca au ${today} (totaux, sans renseignements personnels) :`, ...parts].join("\n\n");
+  const included = parts.filter((p): p is string => p !== null);
+  if (skipped.length) {
+    included.push(
+      `## Sections non incluses\nHors des onglets permis à ce compte : ${skipped.join(", ")}. N'en donne aucun chiffre ; si la demande en a besoin, dis-le et renvoie vers un Gestionnaire du Bureau.`
+    );
+  }
+  return [`Données du site acafis.ca au ${today} (totaux, sans renseignements personnels) :`, ...included].join("\n\n");
 }
 
 function systemInstruction(adminName: string, snapshot: string | null): string {
@@ -289,7 +304,7 @@ RÈGLES DE TRAVAIL :
 - Annonce WhatsApp : courte, avec *gras* et emojis sobres.
 - Rapports : titres courts, puces, chiffres clés d'abord, puis constats et recommandations.
 - Mise en forme : Markdown simple (titres ##, **gras**, listes à puces, tableaux simples si utile).
-- Confidentialité (Loi 25 du Québec) : tu ne reçois volontairement aucun renseignement personnel sur les membres. Ne demande pas de noms, courriels ou téléphones de membres ; pour un envoi ciblé, renvoie à l'onglet Communications de l'espace admin.
+- Confidentialité (Loi 25 du Québec) : tu ne reçois volontairement aucun renseignement personnel sur les membres. Ne demande pas de noms, courriels ou téléphones de membres ; pour un envoi ciblé, renvoie à l'onglet Messages de l'espace admin.
 - Recherche Google : seulement pour des informations publiques récentes (programmes de subvention, dates officielles). Cite la source et rappelle de vérifier les montants et dates limites sur le site officiel.
 - Tu ne peux rien envoyer ni modifier toi-même : tu prépares, le Bureau valide et envoie.
 
@@ -340,7 +355,7 @@ export async function handleAdminAssistantChat(
     return { status: 429, body: { error: "Le quota quotidien de Kocc Barma Bureau est atteint (budget du site). Réessayez demain." } };
   }
 
-  const snapshot = data.includeData ? await buildOrgSnapshot() : null;
+  const snapshot = data.includeData ? await buildOrgSnapshot(admin.permissions) : null;
 
   const contents = history.map((m) => ({
     role: m.role === "assistant" ? "model" : "user",
@@ -382,5 +397,5 @@ export async function handleAdminAssistantPreview(data: { token?: string }): Pro
   const verification = await verifyAdminSession(data.token);
   if (verification.status !== 200) return { status: verification.status, body: { error: verification.error } };
   if (!getSupabaseClient()) return { status: 503, body: { error: SERVER_ERROR } };
-  return { status: 200, body: { snapshot: await buildOrgSnapshot() } };
+  return { status: 200, body: { snapshot: await buildOrgSnapshot(verification.admin!.permissions) } };
 }

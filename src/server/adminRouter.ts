@@ -73,6 +73,7 @@ import {
   handleJournalList,
   logAdminActivity,
 } from "./accountHandlers.js";
+import { handleAdminAssistantChat, handleAdminAssistantPreview } from "./adminAssistantHandlers.js";
 import { permissionForAction } from "../lib/adminRoles.js";
 
 export interface AdminResult {
@@ -142,10 +143,12 @@ const ROUTES: Record<string, Handler> = {
   "accounts-set-active": (b, { admin }) => handleAccountSetActive(b, admin!),
   "accounts-invite": (b, { admin }) => handleAccountInvite(b, admin!),
   "journal-list": (b, { admin }) => handleJournalList(b, admin!),
+  "assistant-chat": (b) => handleAdminAssistantChat(b),
+  "assistant-preview": (b) => handleAdminAssistantPreview(b),
 };
 
-// Lectures : pas d'entrée au journal.
-const NOT_LOGGED = new Set(["me", "family-stats", "surveys-results"]);
+// Lectures, et conversations avec Kocc Barma (confidentialité) : pas d'entrée au journal.
+const NOT_LOGGED = new Set(["me", "family-stats", "surveys-results", "assistant-chat", "assistant-preview"]);
 const isReadOnly = (action: string) => action.endsWith("-list") || NOT_LOGGED.has(action);
 
 // Cible lisible de l'action, à partir de champs connus du corps de la requête

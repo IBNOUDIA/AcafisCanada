@@ -1,6 +1,6 @@
 # Kocc Barma Bureau — assistant IA de l'espace admin
 
-Branche : `agent-admin-kocc-barma`. Onglet « Kocc Barma » du tableau de bord admin.
+Onglet « Kocc Barma » du tableau de bord admin.
 
 ## Ce qu'il fait
 
@@ -30,3 +30,11 @@ l'onglet du navigateur (sessionStorage) ; rien n'est stocké côté serveur. Auc
 
 - Enregistrer un procès-verbal rédigé directement dans la réunion correspondante (Planification).
 - Préremplir un message de l'onglet Communications à partir d'un courriel rédigé.
+
+## Rôles et droits (intégration du 5 déc. 2026)
+
+- Droit « assistant » (onglet Kocc Barma), coché par défaut pour tous les profils ; modifiable compte par compte.
+- Actions `assistant-chat` et `assistant-preview` dans `src/server/adminRouter.ts` (routeur unique), jamais inscrites
+  au journal : les conversations restent privées.
+- Les données du site envoyées à l'IA se limitent aux onglets permis au compte (`buildOrgSnapshot(permissions)`) :
+  les sections hors droits sont signalées comme non incluses, sans chiffres.

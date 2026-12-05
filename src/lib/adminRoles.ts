@@ -15,6 +15,7 @@ export const ADMIN_PERMISSIONS = [
   "surveys",
   "messages",
   "documents",
+  "assistant",
   "accounts",
   "journal",
 ] as const;
@@ -27,10 +28,11 @@ export type AdminProfile = (typeof ADMIN_PROFILES)[number];
 // sauf Gestionnaire qui a toujours tout).
 export const PROFILE_PERMISSIONS: Record<AdminProfile, AdminPermission[]> = {
   gestionnaire: [...ADMIN_PERMISSIONS],
-  secretariat: ["members", "planning", "messages", "surveys", "documents"],
-  tresorerie: ["members", "payments", "documents", "partners"],
-  activites: ["workshops", "family", "planning"],
-  communication: ["messages", "surveys", "partners"],
+  // Kocc Barma (assistant) pour tous : il ne reçoit que les chiffres des onglets du compte.
+  secretariat: ["members", "planning", "messages", "surveys", "documents", "assistant"],
+  tresorerie: ["members", "payments", "documents", "partners", "assistant"],
+  activites: ["workshops", "family", "planning", "assistant"],
+  communication: ["messages", "surveys", "partners", "assistant"],
   personnalise: [],
 };
 
@@ -83,6 +85,7 @@ export function permissionForAction(action: string): AdminPermission | null | un
     messages: "messages",
     accounts: "accounts",
     journal: "journal",
+    assistant: "assistant",
   };
   return byPrefix[prefix];
 }
