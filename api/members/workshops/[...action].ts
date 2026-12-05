@@ -6,7 +6,11 @@ import {
   handlePublicActivities,
   handleGuestRegister,
 } from "../../../src/server/handlers.js";
+import { handlePublicPaidEvents, handlePaidEventRegister } from "../../../src/server/eventPaymentHandlers.js";
 import { getClientIp } from "../../../src/server/requestIp.js";
+
+// Les inscriptions payantes (Réveillon...) passent aussi par cette fonction,
+// pour garder libre la 12e et dernière fonction de l'offre Hobby.
 
 // One catch-all function for /api/members/workshops/* — see api/admin/[...action].ts
 // for why (Vercel Hobby plan's 12-function-per-deployment cap).
@@ -30,6 +34,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return;
   }
 
+  // Événements payants ouverts : courte mise en cache, les places restantes changent.
+  if (action === "paid-events") {
+    if (req.method !== "GET") {
+      res.status(405).json({ error: "Method Not Allowed" });
+      return;
+    }
+    const result = await handlePublicPaidEvents();
+    if (result.status === 200) res.setHeader("Cache-Control", "public, s-maxage=30, stale-while-revalidate=60");
+    res.status(result.status).json(result.body);
+    return;
+  }
+
   if (req.method !== "POST") {
     res.status(405).json({ error: "Method Not Allowed" });
     return;
@@ -39,6 +55,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const ip = getClientIp(req);
 
   switch (action) {
+    case "paid-event-register": {
+      const result = await handlePaidEventRegister(body, ip);
+      res.status(result.status).json(result.body);
+      return;
+    }
     case "guest-register": {
       const result = await handleGuestRegister(body, ip);
       res.status(result.status).json(result.body);

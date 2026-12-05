@@ -43,6 +43,18 @@ import {
   handleAdminPartnerInteractionAdd,
   handleAdminPartnerInteractionDelete,
 } from "../../src/server/partnerHandlers.js";
+import {
+  handleAdminPaymentsList,
+  handleAdminPaidEventSave,
+  handleAdminPaidEventDelete,
+  handleAdminRegistrationAdd,
+  handleAdminRegistrationUpdate,
+  handleAdminRegistrationSetStatus,
+  handleAdminRegistrationDelete,
+  handleAdminConfirmPayment,
+  handleAdminResendReceipt,
+  handleAdminPaymentReminder,
+} from "../../src/server/eventPaymentHandlers.js";
 import { getClientIp } from "../../src/server/requestIp.js";
 
 // A single catch-all function for every /api/admin/* route — the Vercel
@@ -257,6 +269,56 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
     case "partners-interaction-delete": {
       const result = await handleAdminPartnerInteractionDelete(body);
+      res.status(result.status).json(result.body);
+      return;
+    }
+    case "payments-list": {
+      const result = await handleAdminPaymentsList(body);
+      res.status(result.status).json(result.body);
+      return;
+    }
+    case "payments-event-save": {
+      const result = await handleAdminPaidEventSave(body);
+      res.status(result.status).json(result.body);
+      return;
+    }
+    case "payments-event-delete": {
+      const result = await handleAdminPaidEventDelete(body);
+      res.status(result.status).json(result.body);
+      return;
+    }
+    case "payments-registration-add": {
+      const result = await handleAdminRegistrationAdd(body);
+      res.status(result.status).json(result.body);
+      return;
+    }
+    case "payments-registration-update": {
+      const result = await handleAdminRegistrationUpdate(body);
+      res.status(result.status).json(result.body);
+      return;
+    }
+    case "payments-registration-status": {
+      const result = await handleAdminRegistrationSetStatus(body);
+      res.status(result.status).json(result.body);
+      return;
+    }
+    case "payments-registration-delete": {
+      const result = await handleAdminRegistrationDelete(body);
+      res.status(result.status).json(result.body);
+      return;
+    }
+    case "payments-confirm": {
+      const result = await handleAdminConfirmPayment(body);
+      res.status(result.status).json(result.body);
+      return;
+    }
+    case "payments-resend-receipt": {
+      const result = await handleAdminResendReceipt(body);
+      res.status(result.status).json(result.body);
+      return;
+    }
+    case "payments-remind": {
+      const result = await handleAdminPaymentReminder(body);
       res.status(result.status).json(result.body);
       return;
     }

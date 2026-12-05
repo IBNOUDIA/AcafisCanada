@@ -676,3 +676,164 @@ create table if not exists partner_interactions (
 
 create index if not exists partner_interactions_partner_idx on partner_interactions (partner_id, occurred_on desc);
 alter table partner_interactions enable row level security;
+
+-- ---------------------------------------------------------------------------
+-- Paiements d'événements (Réveillon, galas, sorties payantes...) : inscription
+-- publique sur le site, paiement par virement Interac, confirmation par le
+-- Bureau et reçu numéroté envoyé par courriel. Admin seulement côté lecture ;
+-- l'inscription publique passe par register_for_paid_event (service role).
+-- ---------------------------------------------------------------------------
+create table if not exists paid_events (
+  id uuid primary key default gen_random_uuid(),
+  title text not null,
+  description text,
+  -- Code court de l'événement : préfixe des références (REV26-4821) et des reçus (REC-REV26-001).
+  code text not null unique check (code ~ '^[A-Z0-9]{2,10}$'),
+  starts_on date not null,
+  start_time text check (start_time is null or start_time ~ '^[0-2][0-9]:[0-5][0-9]$'),
+  location text,
+  registration_deadline date,
+  -- Nombre maximal de personnes (adultes + enfants) ; vide = illimité.
+  capacity integer check (capacity is null or capacity > 0),
+  status text not null default 'brouillon' check (status in ('brouillon', 'ouvert', 'ferme', 'termine')),
+  price_member_adult numeric(10, 2) not null default 0 check (price_member_adult >= 0),
+  price_guest_adult numeric(10, 2) not null default 0 check (price_guest_adult >= 0),
+  price_child numeric(10, 2) not null default 0 check (price_child >= 0),
+  price_note text,
+  interac_email text not null default 'acafisfinance2@gmail.com',
+  interac_question text default 'Pays ?',
+  interac_answer text default 'Senegal',
+  receipt_seq integer not null default 0,
+  created_by_email text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists paid_events_starts_on_idx on paid_events (starts_on desc);
+alter table paid_events enable row level security;
+
+create table if not exists paid_event_registrations (
+  id uuid primary key default gen_random_uuid(),
+  event_id uuid not null references paid_events (id) on delete cascade,
+  -- À indiquer dans le message du virement Interac.
+  reference text not null unique,
+  full_name text not null,
+  email text,
+  phone text,
+  is_member boolean not null default false,
+  member_id text,
+  adults integer not null default 1 check (adults between 0 and 20),
+  children integer not null default 0 check (children between 0 and 20),
+  amount_due numeric(10, 2) not null default 0 check (amount_due >= 0),
+  status text not null default 'en_attente'
+    check (status in ('en_attente', 'partiel', 'paye', 'annule', 'rembourse')),
+  amount_paid numeric(10, 2) not null default 0 check (amount_paid >= 0),
+  paid_on date,
+  payment_method text check (payment_method is null or payment_method in ('interac', 'comptant', 'autre')),
+  payment_note text,
+  receipt_number text unique,
+  receipt_sent_at timestamptz,
+  reminder_sent_at timestamptz,
+  confirmed_by_name text,
+  admin_notes text,
+  source text not null default 'site' check (source in ('site', 'bureau')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint paid_event_registrations_people_check check (adults + children >= 1)
+);
+
+create index if not exists paid_event_registrations_event_idx on paid_event_registrations (event_id, created_at);
+-- Une seule inscription active par courriel et par événement.
+create unique index if not exists paid_event_registrations_email_uniq
+  on paid_event_registrations (event_id, lower(email))
+  where email is not null and status <> 'annule';
+alter table paid_event_registrations enable row level security;
+
+-- Inscription, avec verrou sur l'événement pour que deux inscriptions
+-- simultanées ne dépassent pas la capacité. p_force (Bureau) ignore le statut,
+-- la date limite et la capacité.
+create or replace function register_for_paid_event(
+  p_event_id uuid,
+  p_full_name text,
+  p_email text,
+  p_phone text,
+  p_is_member boolean,
+  p_member_id text,
+  p_adults integer,
+  p_children integer,
+  p_amount_due numeric,
+  p_force boolean default false
+)
+returns paid_event_registrations
+language plpgsql
+as $$
+declare
+  e paid_events;
+  reg paid_event_registrations;
+  taken integer;
+  ref text;
+begin
+  select * into e from paid_events where id = p_event_id for update;
+  if not found then
+    raise exception 'event_not_found';
+  end if;
+
+  if not p_force then
+    if e.status <> 'ouvert' then
+      raise exception 'event_closed';
+    end if;
+    if e.registration_deadline is not null
+       and e.registration_deadline < (now() at time zone 'America/Toronto')::date then
+      raise exception 'deadline_passed';
+    end if;
+  end if;
+
+  if p_email is not null and exists (
+    select 1 from paid_event_registrations
+    where event_id = p_event_id and lower(email) = lower(p_email) and status <> 'annule'
+  ) then
+    raise exception 'already_registered';
+  end if;
+
+  if not p_force and e.capacity is not null then
+    select coalesce(sum(adults + children), 0) into taken
+    from paid_event_registrations
+    where event_id = p_event_id and status not in ('annule', 'rembourse');
+    if taken + p_adults + p_children > e.capacity then
+      raise exception 'event_full';
+    end if;
+  end if;
+
+  loop
+    ref := e.code || '-' || lpad(floor(random() * 10000)::int::text, 4, '0');
+    exit when not exists (select 1 from paid_event_registrations where reference = ref);
+  end loop;
+
+  insert into paid_event_registrations (
+    event_id, reference, full_name, email, phone, is_member, member_id,
+    adults, children, amount_due, source
+  )
+  values (
+    p_event_id, ref, p_full_name, p_email, p_phone, p_is_member, p_member_id,
+    p_adults, p_children, p_amount_due, case when p_force then 'bureau' else 'site' end
+  )
+  returning * into reg;
+  return reg;
+exception
+  when unique_violation then
+    raise exception 'already_registered';
+end;
+$$;
+
+revoke execute on function register_for_paid_event(uuid, text, text, text, boolean, text, integer, integer, numeric, boolean)
+  from public, anon, authenticated;
+
+-- Numéro de reçu suivant pour un événement (atomique : un seul update).
+create or replace function next_paid_event_receipt(p_event_id uuid)
+returns integer
+language sql
+as $$
+  update paid_events set receipt_seq = receipt_seq + 1 where id = p_event_id returning receipt_seq;
+$$;
+
+revoke execute on function next_paid_event_receipt(uuid) from public, anon, authenticated;

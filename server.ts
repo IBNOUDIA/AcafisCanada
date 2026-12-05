@@ -66,6 +66,20 @@ import {
   handleAdminPartnerInteractionAdd,
   handleAdminPartnerInteractionDelete,
 } from "./src/server/partnerHandlers";
+import {
+  handleAdminPaymentsList,
+  handleAdminPaidEventSave,
+  handleAdminPaidEventDelete,
+  handleAdminRegistrationAdd,
+  handleAdminRegistrationUpdate,
+  handleAdminRegistrationSetStatus,
+  handleAdminRegistrationDelete,
+  handleAdminConfirmPayment,
+  handleAdminResendReceipt,
+  handleAdminPaymentReminder,
+  handlePublicPaidEvents,
+  handlePaidEventRegister,
+} from "./src/server/eventPaymentHandlers";
 
 dotenv.config();
 
@@ -350,6 +364,56 @@ app.post("/api/admin/partners-interaction-add", async (req, res) => {
 });
 app.post("/api/admin/partners-interaction-delete", async (req, res) => {
   const result = await handleAdminPartnerInteractionDelete(req.body);
+  res.status(result.status).json(result.body);
+});
+
+// Paiements d'événements (Réveillon...) : public, puis onglet Paiements de l'admin
+app.get("/api/members/workshops/paid-events", async (_req, res) => {
+  const result = await handlePublicPaidEvents();
+  res.status(result.status).json(result.body);
+});
+app.post("/api/members/workshops/paid-event-register", async (req, res) => {
+  const result = await handlePaidEventRegister(req.body, getClientIp(req));
+  res.status(result.status).json(result.body);
+});
+app.post("/api/admin/payments-list", async (req, res) => {
+  const result = await handleAdminPaymentsList(req.body);
+  res.status(result.status).json(result.body);
+});
+app.post("/api/admin/payments-event-save", async (req, res) => {
+  const result = await handleAdminPaidEventSave(req.body);
+  res.status(result.status).json(result.body);
+});
+app.post("/api/admin/payments-event-delete", async (req, res) => {
+  const result = await handleAdminPaidEventDelete(req.body);
+  res.status(result.status).json(result.body);
+});
+app.post("/api/admin/payments-registration-add", async (req, res) => {
+  const result = await handleAdminRegistrationAdd(req.body);
+  res.status(result.status).json(result.body);
+});
+app.post("/api/admin/payments-registration-update", async (req, res) => {
+  const result = await handleAdminRegistrationUpdate(req.body);
+  res.status(result.status).json(result.body);
+});
+app.post("/api/admin/payments-registration-status", async (req, res) => {
+  const result = await handleAdminRegistrationSetStatus(req.body);
+  res.status(result.status).json(result.body);
+});
+app.post("/api/admin/payments-registration-delete", async (req, res) => {
+  const result = await handleAdminRegistrationDelete(req.body);
+  res.status(result.status).json(result.body);
+});
+app.post("/api/admin/payments-confirm", async (req, res) => {
+  const result = await handleAdminConfirmPayment(req.body);
+  res.status(result.status).json(result.body);
+});
+app.post("/api/admin/payments-resend-receipt", async (req, res) => {
+  const result = await handleAdminResendReceipt(req.body);
+  res.status(result.status).json(result.body);
+});
+app.post("/api/admin/payments-remind", async (req, res) => {
+  const result = await handleAdminPaymentReminder(req.body);
   res.status(result.status).json(result.body);
 });
 

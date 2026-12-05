@@ -83,11 +83,11 @@
       "destination": "/index.html"
     },
     {
-      "source": "/:page(espace-jeune|programme|media|mission-service|acafis-mentor|bureau|temoignages|adhesion|espace-membre|mon-espace-membre|politique-confidentialite|mentions-legales|admin)",
+      "source": "/:page(espace-jeune|programme|media|mission-service|acafis-mentor|bureau|temoignages|adhesion|espace-membre|mon-espace-membre|politique-confidentialite|mentions-legales|evenements|admin)",
       "destination": "/index.html"
     },
     {
-      "source": "/en/:page(espace-jeune|programme|media|mission-service|acafis-mentor|bureau|temoignages|adhesion|espace-membre|mon-espace-membre|politique-confidentialite|mentions-legales|admin)",
+      "source": "/en/:page(espace-jeune|programme|media|mission-service|acafis-mentor|bureau|temoignages|adhesion|espace-membre|mon-espace-membre|politique-confidentialite|mentions-legales|evenements|admin)",
       "destination": "/index.html"
     },
     {

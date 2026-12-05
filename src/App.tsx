@@ -21,6 +21,7 @@ import { translations, TranslationKey } from "./i18n/translations";
 import { Hero } from "./components/Hero";
 import { UpcomingActivities } from "./components/UpcomingActivities";
 import { NotFoundPage } from "./components/NotFoundPage";
+import { OpenEventsBanner } from "./components/payments/OpenEventsBanner";
 const CiteJardinProject = lazy(() => import("./components/CiteJardinProject").then((m) => ({ default: m.CiteJardinProject })));
 const ActivitiesProgram = lazy(() => import("./components/ActivitiesProgram").then((m) => ({ default: m.ActivitiesProgram })));
 const MediaBoutiqueSection = lazy(() => import("./components/MediaBoutiqueSection").then((m) => ({ default: m.MediaBoutiqueSection })));
@@ -36,6 +37,7 @@ const PrivacyPolicyPage = lazy(() => import("./components/PrivacyPolicyPage").th
 const LegalNoticePage = lazy(() => import("./components/LegalNoticePage").then((m) => ({ default: m.LegalNoticePage })));
 const ClaimProfilePage = lazy(() => import("./components/ClaimProfilePage").then((m) => ({ default: m.ClaimProfilePage })));
 const AdminLoginPage = lazy(() => import("./components/AdminLoginPage").then((m) => ({ default: m.AdminLoginPage })));
+const EventsPage = lazy(() => import("./components/payments/EventsPage").then((m) => ({ default: m.EventsPage })));
 const AdminDashboard = lazy(() => import("./components/AdminDashboard").then((m) => ({ default: m.AdminDashboard })));
 const PaymentDocumentsModal = lazy(() => import("./components/PaymentDocumentsModal").then((m) => ({ default: m.PaymentDocumentsModal })));
 const AuthModal = lazy(() => import("./components/AuthModal").then((m) => ({ default: m.AuthModal })));
@@ -65,6 +67,7 @@ const EXTRA_PAGE_DESCRIPTIONS: Record<string, string> = {
   "/espace-membre": "espace-membre",
   "/politique-confidentialite": "politique",
   "/mentions-legales": "mentions",
+  "/evenements": "evenements",
 };
 
 // Gives each page its own browser tab title (better UX, bookmarks and SEO
@@ -195,6 +198,8 @@ const AppShell: React.FC = () => {
                   onOpenCardModal={handleOpenCardModal}
                   onOpenPaymentModal={handleOpenPaymentModal}
                 />
+                {/* Événement payant ouvert (Réveillon...) : lien vers /evenements */}
+                <OpenEventsBanner />
                 {upcomingEl}
               </>
             );
@@ -269,6 +274,9 @@ const AppShell: React.FC = () => {
                 {/* Privacy policy — linked from the footer and the membership form, not in the navbar */}
                 <Route path="/politique-confidentialite" element={<PrivacyPolicyPage />} />
                 <Route path="/en/politique-confidentialite" element={<PrivacyPolicyPage />} />
+                {/* Inscriptions et paiement aux événements payants (Réveillon...) */}
+                <Route path="/evenements" element={<EventsPage />} />
+                <Route path="/en/evenements" element={<EventsPage />} />
                 {/* Legal notice — linked from the footer, not in the navbar */}
                 <Route path="/mentions-legales" element={<LegalNoticePage />} />
                 <Route path="/en/mentions-legales" element={<LegalNoticePage />} />

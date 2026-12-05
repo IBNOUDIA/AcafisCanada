@@ -11,7 +11,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // Public-facing pages that exist outside PAGE_ROUTES (not in the main nav,
 // but still meant to be indexed). Keep in sync by hand — there are few of
 // these and they change rarely.
-const EXTRA_PUBLIC_PATHS = ["/politique-confidentialite", "/mentions-legales", "/espace-membre"];
+const EXTRA_PUBLIC_PATHS = ["/politique-confidentialite", "/mentions-legales", "/espace-membre", "/evenements"];
 
 const allPaths = [...PAGE_ROUTES.map((r) => r.path), ...EXTRA_PUBLIC_PATHS];
 
