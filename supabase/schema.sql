@@ -712,6 +712,10 @@ create table if not exists paid_events (
 create index if not exists paid_events_starts_on_idx on paid_events (starts_on desc);
 alter table paid_events enable row level security;
 
+-- Âge sous lequel un enfant est gratuit (ex. 7 = « moins de 7 ans ») ; vide = pas de tarif tout-petit.
+alter table paid_events add column if not exists free_child_age integer
+  check (free_child_age is null or free_child_age between 1 and 17);
+
 create table if not exists paid_event_registrations (
   id uuid primary key default gen_random_uuid(),
   event_id uuid not null references paid_events (id) on delete cascade,
@@ -742,6 +746,13 @@ create table if not exists paid_event_registrations (
   constraint paid_event_registrations_people_check check (adults + children >= 1)
 );
 
+-- Enfants sous l'âge de gratuité : comptent dans les places, pas dans le montant.
+alter table paid_event_registrations add column if not exists free_children integer not null default 0
+  check (free_children between 0 and 20);
+alter table paid_event_registrations drop constraint if exists paid_event_registrations_people_check;
+alter table paid_event_registrations add constraint paid_event_registrations_people_check
+  check (adults + children + free_children >= 1);
+
 create index if not exists paid_event_registrations_event_idx on paid_event_registrations (event_id, created_at);
 -- Une seule inscription active par courriel et par événement.
 create unique index if not exists paid_event_registrations_email_uniq
@@ -751,7 +762,8 @@ alter table paid_event_registrations enable row level security;
 
 -- Inscription, avec verrou sur l'événement pour que deux inscriptions
 -- simultanées ne dépassent pas la capacité. p_force (Bureau) ignore le statut,
--- la date limite et la capacité.
+-- la date limite et la capacité. p_free_children : tout-petits gratuits.
+drop function if exists register_for_paid_event(uuid, text, text, text, boolean, text, integer, integer, numeric, boolean);
 create or replace function register_for_paid_event(
   p_event_id uuid,
   p_full_name text,
@@ -762,7 +774,8 @@ create or replace function register_for_paid_event(
   p_adults integer,
   p_children integer,
   p_amount_due numeric,
-  p_force boolean default false
+  p_force boolean default false,
+  p_free_children integer default 0
 )
 returns paid_event_registrations
 language plpgsql
@@ -796,10 +809,10 @@ begin
   end if;
 
   if not p_force and e.capacity is not null then
-    select coalesce(sum(adults + children), 0) into taken
+    select coalesce(sum(adults + children + free_children), 0) into taken
     from paid_event_registrations
     where event_id = p_event_id and status not in ('annule', 'rembourse');
-    if taken + p_adults + p_children > e.capacity then
+    if taken + p_adults + p_children + p_free_children > e.capacity then
       raise exception 'event_full';
     end if;
   end if;
@@ -811,11 +824,11 @@ begin
 
   insert into paid_event_registrations (
     event_id, reference, full_name, email, phone, is_member, member_id,
-    adults, children, amount_due, source
+    adults, children, free_children, amount_due, source
   )
   values (
     p_event_id, ref, p_full_name, p_email, p_phone, p_is_member, p_member_id,
-    p_adults, p_children, p_amount_due, case when p_force then 'bureau' else 'site' end
+    p_adults, p_children, p_free_children, p_amount_due, case when p_force then 'bureau' else 'site' end
   )
   returning * into reg;
   return reg;
@@ -825,7 +838,7 @@ exception
 end;
 $$;
 
-revoke execute on function register_for_paid_event(uuid, text, text, text, boolean, text, integer, integer, numeric, boolean)
+revoke execute on function register_for_paid_event(uuid, text, text, text, boolean, text, integer, integer, numeric, boolean, integer)
   from public, anon, authenticated;
 
 -- Numéro de reçu suivant pour un événement (atomique : un seul update).

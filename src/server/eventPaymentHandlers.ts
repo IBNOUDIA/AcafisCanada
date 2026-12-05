@@ -27,6 +27,7 @@ import {
   receiptHtml,
   receiptNumberFor,
   receiptText,
+  seatsFor,
   statusForPayment,
 } from "../lib/eventPayments.js";
 
@@ -82,6 +83,7 @@ function eventFromRow(row: Row, taken: number): AdminPaidEvent {
     priceGuestAdult: Number(row.price_guest_adult),
     priceChild: Number(row.price_child),
     priceNote: row.price_note,
+    freeChildAge: row.free_child_age ?? null,
     interacEmail: row.interac_email,
     interacQuestion: row.interac_question,
     interacAnswer: row.interac_answer,
@@ -109,6 +111,7 @@ function registrationFromRow(row: Row): AdminEventRegistration {
     memberId: row.member_id,
     adults: row.adults,
     children: row.children,
+    freeChildren: row.free_children ?? 0,
     amountDue: Number(row.amount_due),
     status: row.status as RegistrationStatus,
     amountPaid: Number(row.amount_paid),
@@ -130,7 +133,7 @@ function seatsTaken(registrations: Row[]): Map<string, number> {
   const taken = new Map<string, number>();
   for (const r of registrations) {
     if (r.status === "annule" || r.status === "rembourse") continue;
-    taken.set(r.event_id, (taken.get(r.event_id) || 0) + r.adults + r.children);
+    taken.set(r.event_id, (taken.get(r.event_id) || 0) + seatsFor({ adults: r.adults, children: r.children, freeChildren: r.free_children }));
   }
   return taken;
 }
@@ -184,6 +187,7 @@ function instructionsFor(event: Row, reg: Row): Parameters<typeof paymentInstruc
     amountDue: Number(reg.amount_due) - Number(reg.amount_paid || 0),
     adults: reg.adults,
     children: reg.children,
+    freeChildren: reg.free_children ?? 0,
     interacEmail: event.interac_email,
     interacQuestion: event.interac_question,
     interacAnswer: event.interac_answer,
@@ -204,6 +208,7 @@ function receiptFor(event: Row, reg: Row): ReceiptData {
     memberId: reg.member_id,
     adults: reg.adults,
     children: reg.children,
+    freeChildren: reg.free_children ?? 0,
     amountDue: Number(reg.amount_due),
     amountPaid: Number(reg.amount_paid),
     paidOn: reg.paid_on,
@@ -302,7 +307,7 @@ export async function handlePublicPaidEvents(): Promise<HandlerResult<{ events?:
 
   const { data: regs, error: regsError } = await supabase
     .from("paid_event_registrations")
-    .select("event_id, adults, children, status")
+    .select("event_id, adults, children, free_children, status")
     .in(
       "event_id",
       events.map((e: Row) => e.id)
@@ -324,6 +329,7 @@ export interface PaidEventRegisterBody {
   memberSession?: { email?: string; sessionToken?: string } | null;
   adults?: number;
   children?: number;
+  freeChildren?: number;
   // Piège à robots : champ caché qui doit rester vide.
   website?: string;
 }
@@ -349,12 +355,13 @@ export async function handlePaidEventRegister(
   const phone = text(data.phone, 25);
   const adults = data.adults;
   const children = data.children ?? 0;
+  const requestedFree = data.freeChildren ?? 0;
 
   if (!data.eventId) return { status: 400, body: { error: "Événement manquant." } };
   if (!fullName || fullName.length < 2) return { status: 400, body: { error: "Nom invalide." } };
   if (!isValidEmail(email)) return { status: 400, body: { error: "Adresse courriel invalide." } };
   if (phone && !isPhone(phone)) return { status: 400, body: { error: "Numéro de téléphone invalide." } };
-  if (!isPeopleCount(adults) || !isPeopleCount(children) || adults + children < 1) {
+  if (!isPeopleCount(adults) || !isPeopleCount(children) || !isPeopleCount(requestedFree) || adults + children + requestedFree < 1) {
     return { status: 400, body: { error: "Nombre de participants invalide." } };
   }
 
@@ -364,6 +371,9 @@ export async function handlePaidEventRegister(
 
   const { data: event } = await supabase.from("paid_events").select("*").eq("id", data.eventId).maybeSingle();
   if (!event || event.status === "brouillon") return { status: 404, body: { code: "not_found", error: "Événement introuvable." } };
+  // Sans âge de gratuité, l'événement n'a pas de catégorie tout-petit.
+  const freeChildren = event.free_child_age ? requestedFree : 0;
+  if (adults + children + freeChildren < 1) return { status: 400, body: { error: "Nombre de participants invalide." } };
 
   // Le tarif membre exige une session valide : le serveur ne se fie pas à une
   // simple case cochée ni à un numéro de carte, qui se devinent.
@@ -404,6 +414,7 @@ export async function handlePaidEventRegister(
     p_children: children,
     p_amount_due: amountDue,
     p_force: false,
+    p_free_children: freeChildren,
   });
 
   if (error) {
@@ -431,7 +442,7 @@ export async function handlePaidEventRegister(
         from: EMAIL_FROM,
         to: PAYMENTS_TO_EMAILS,
         replyTo: email,
-        subject: `[Inscription ${event.code}] ${fullName} — ${peopleLabel(adults, children)} — ${formatMoney(amountDue)}`,
+        subject: `[Inscription ${event.code}] ${fullName} — ${peopleLabel(adults, children, "fr", freeChildren)} — ${formatMoney(amountDue)}`,
         text: [
           `Nouvelle inscription à « ${event.title} » sur acafis.ca.`,
           "",
@@ -440,7 +451,7 @@ export async function handlePaidEventRegister(
           `Courriel : ${email}`,
           `Téléphone : ${phone || "Non renseigné"}`,
           `Membre : ${memberId || "Non"}`,
-          `Participants : ${peopleLabel(adults, children)}`,
+          `Participants : ${peopleLabel(adults, children, "fr", freeChildren)}`,
           `Montant attendu : ${formatMoney(amountDue)}`,
           "",
           `À la réception du virement Interac (message « ${reg.reference} »), confirmez le paiement dans l'onglet Paiements de l'espace admin : https://www.acafis.ca/admin`,
@@ -518,6 +529,7 @@ export interface AdminPaidEventBody {
   priceGuestAdult?: number;
   priceChild?: number;
   priceNote?: string | null;
+  freeChildAge?: number | null;
   interacEmail?: string;
   interacQuestion?: string | null;
   interacAnswer?: string | null;
@@ -547,6 +559,10 @@ export async function handleAdminPaidEventSave(data: AdminPaidEventBody): Promis
   for (const price of [data.priceMemberAdult, data.priceGuestAdult, data.priceChild]) {
     if (!isValidAmount(price)) return { status: 400, body: { error: "Tarif invalide." } };
   }
+  const freeChildAge = data.freeChildAge === null || data.freeChildAge === undefined ? null : data.freeChildAge;
+  if (freeChildAge !== null && (!Number.isInteger(freeChildAge) || freeChildAge < 1 || freeChildAge > 17)) {
+    return { status: 400, body: { error: "Âge de gratuité invalide (1 à 17 ans)." } };
+  }
   const interacEmail = (data.interacEmail || "").trim().toLowerCase();
   if (!isValidEmail(interacEmail)) return { status: 400, body: { error: "Courriel Interac invalide." } };
 
@@ -564,6 +580,7 @@ export async function handleAdminPaidEventSave(data: AdminPaidEventBody): Promis
     price_guest_adult: data.priceGuestAdult,
     price_child: data.priceChild,
     price_note: text(data.priceNote, LIMITS.long),
+    free_child_age: freeChildAge,
     interac_email: interacEmail,
     interac_question: text(data.interacQuestion, LIMITS.short),
     interac_answer: text(data.interacAnswer, LIMITS.short),
@@ -625,6 +642,7 @@ export interface AdminRegistrationBody {
   memberId?: string | null;
   adults?: number;
   children?: number;
+  freeChildren?: number;
   amountDue?: number;
   adminNotes?: string | null;
 }
@@ -638,10 +656,11 @@ function validateRegistrationFields(data: AdminRegistrationBody) {
   if (phone && !isPhone(phone)) return { error: "Numéro de téléphone invalide." };
   const adults = data.adults ?? 0;
   const children = data.children ?? 0;
-  if (!isPeopleCount(adults) || !isPeopleCount(children) || adults + children < 1) {
+  const freeChildren = data.freeChildren ?? 0;
+  if (!isPeopleCount(adults) || !isPeopleCount(children) || !isPeopleCount(freeChildren) || adults + children + freeChildren < 1) {
     return { error: "Nombre de participants invalide." };
   }
-  return { fullName, email, phone, adults, children, memberInput: text(data.memberId, 40) };
+  return { fullName, email, phone, adults, children, freeChildren, memberInput: text(data.memberId, 40) };
 }
 
 // Ajout par le Bureau (inscription reçue par téléphone, en personne...).
@@ -691,6 +710,7 @@ export async function handleAdminRegistrationAdd(data: AdminRegistrationBody): P
     p_children: fields.children,
     p_amount_due: amountDue,
     p_force: true,
+    p_free_children: fields.freeChildren,
   });
   if (error) {
     const known = rpcError(error.message);
@@ -735,6 +755,7 @@ export async function handleAdminRegistrationUpdate(data: AdminRegistrationBody)
       member_id: memberId,
       adults: fields.adults,
       children: fields.children,
+      free_children: fields.freeChildren,
       amount_due: data.amountDue,
       status,
       admin_notes: text(data.adminNotes, LIMITS.long),

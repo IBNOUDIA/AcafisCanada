@@ -21,7 +21,6 @@ import { translations, TranslationKey } from "./i18n/translations";
 import { Hero } from "./components/Hero";
 import { UpcomingActivities } from "./components/UpcomingActivities";
 import { NotFoundPage } from "./components/NotFoundPage";
-import { OpenEventsBanner } from "./components/payments/OpenEventsBanner";
 const CiteJardinProject = lazy(() => import("./components/CiteJardinProject").then((m) => ({ default: m.CiteJardinProject })));
 const ActivitiesProgram = lazy(() => import("./components/ActivitiesProgram").then((m) => ({ default: m.ActivitiesProgram })));
 const MediaBoutiqueSection = lazy(() => import("./components/MediaBoutiqueSection").then((m) => ({ default: m.MediaBoutiqueSection })));
@@ -198,8 +197,6 @@ const AppShell: React.FC = () => {
                   onOpenCardModal={handleOpenCardModal}
                   onOpenPaymentModal={handleOpenPaymentModal}
                 />
-                {/* Événement payant ouvert (Réveillon...) : lien vers /evenements */}
-                <OpenEventsBanner />
                 {upcomingEl}
               </>
             );

@@ -77,6 +77,7 @@ interface EventEditor {
   priceGuestAdult: string;
   priceChild: string;
   priceNote: string;
+  freeChildAge: string;
   interacEmail: string;
   interacQuestion: string;
   interacAnswer: string;
@@ -90,6 +91,7 @@ interface RegistrationEditor {
   memberId: string;
   adults: string;
   children: string;
+  freeChildren: string;
   amountDue: string;
   // Montant dû saisi à la main (sinon recalculé selon les tarifs).
   amountTouched: boolean;
@@ -121,6 +123,7 @@ function blankEvent(): EventEditor {
     priceGuestAdult: "",
     priceChild: "0",
     priceNote: "",
+    freeChildAge: "",
     interacEmail: "acafisfinance2@gmail.com",
     interacQuestion: "Pays ?",
     interacAnswer: "Senegal",
@@ -143,6 +146,7 @@ function editorFromEvent(e: AdminPaidEvent): EventEditor {
     priceGuestAdult: String(e.priceGuestAdult),
     priceChild: String(e.priceChild),
     priceNote: e.priceNote || "",
+    freeChildAge: e.freeChildAge === null ? "" : String(e.freeChildAge),
     interacEmail: e.interacEmail,
     interacQuestion: e.interacQuestion || "",
     interacAnswer: e.interacAnswer || "",
@@ -262,6 +266,7 @@ export const AdminPayments: React.FC<{ token: string }> = ({ token }) => {
       registrations: active.length,
       adults: active.reduce((n, r) => n + r.adults, 0),
       children: active.reduce((n, r) => n + r.children, 0),
+      freeChildren: active.reduce((n, r) => n + r.freeChildren, 0),
       expected: sum(active.map((r) => r.amountDue)),
       collected: sum(eventRegs.filter((r) => r.status !== "rembourse").map((r) => r.amountPaid)),
       outstanding: sum(active.map((r) => balanceDue(r.amountDue, r.amountPaid))),
@@ -291,6 +296,7 @@ export const AdminPayments: React.FC<{ token: string }> = ({ token }) => {
       startTime: eventEditor.startTime || null,
       registrationDeadline: eventEditor.registrationDeadline || null,
       capacity: eventEditor.capacity ? Number(eventEditor.capacity) : null,
+      freeChildAge: eventEditor.freeChildAge ? Number(eventEditor.freeChildAge) : null,
       priceMemberAdult: prices[0],
       priceGuestAdult: prices[1],
       priceChild: prices[2],
@@ -329,6 +335,7 @@ export const AdminPayments: React.FC<{ token: string }> = ({ token }) => {
       memberId: "",
       adults: "1",
       children: "0",
+      freeChildren: "0",
       amountDue: "",
       amountTouched: false,
       adminNotes: "",
@@ -348,6 +355,7 @@ export const AdminPayments: React.FC<{ token: string }> = ({ token }) => {
       memberId: r.memberId || "",
       adults: String(r.adults),
       children: String(r.children),
+      freeChildren: String(r.freeChildren),
       amountDue: String(r.amountDue),
       amountTouched: true,
       adminNotes: r.adminNotes || "",
@@ -371,6 +379,7 @@ export const AdminPayments: React.FC<{ token: string }> = ({ token }) => {
       memberId: regEditor.memberId || null,
       adults: Number(regEditor.adults),
       children: Number(regEditor.children),
+      freeChildren: Number(regEditor.freeChildren) || 0,
       amountDue,
       adminNotes: regEditor.adminNotes || null,
     };
@@ -423,6 +432,7 @@ export const AdminPayments: React.FC<{ token: string }> = ({ token }) => {
       memberId: r.memberId,
       adults: r.adults,
       children: r.children,
+      freeChildren: r.freeChildren,
       amountDue: r.amountDue,
       amountPaid: r.amountPaid,
       paidOn: r.paidOn,
@@ -451,6 +461,7 @@ ${html}</body></html>`);
       "N° membre",
       "Adultes",
       "Enfants",
+      "Tout-petits (gratuit)",
       "Montant dû",
       "Montant reçu",
       "Solde",
@@ -471,6 +482,7 @@ ${html}</body></html>`);
       r.memberId,
       r.adults,
       r.children,
+      r.freeChildren,
       r.amountDue.toFixed(2),
       r.amountPaid.toFixed(2),
       balanceDue(r.amountDue, r.amountPaid).toFixed(2),
@@ -573,7 +585,7 @@ ${html}</body></html>`);
             {eventField("priceMemberAdult", "pay.field.priceMember", { required: true, inputMode: "decimal", placeholder: "0,00" })}
             {eventField("priceGuestAdult", "pay.field.priceGuest", { required: true, inputMode: "decimal", placeholder: "0,00" })}
             {eventField("priceChild", "pay.field.priceChild", { required: true, inputMode: "decimal", placeholder: "0,00" })}
-            <div />
+            {eventField("freeChildAge", "pay.field.freeChildAge", { type: "number", min: 1, max: 17, placeholder: "7" })}
             <div className="sm:col-span-4">{eventField("priceNote", "pay.field.priceNote", { maxLength: 4000, placeholder: t("pay.field.priceNoteHint") })}</div>
             <div className="sm:col-span-2">{eventField("interacEmail", "pay.field.interacEmail", { type: "email", required: true })}</div>
             {eventField("interacQuestion", "pay.field.interacQuestion", { maxLength: 200 })}
@@ -645,6 +657,9 @@ ${html}</body></html>`);
               <p className="text-xs text-slate-700">
                 {t("pay.field.priceMember")} : <strong>{money(event.priceMemberAdult)}</strong> · {t("pay.field.priceGuest")} :{" "}
                 <strong>{money(event.priceGuestAdult)}</strong> · {t("pay.field.priceChild")} : <strong>{money(event.priceChild)}</strong>
+                {event.freeChildAge !== null && (
+                  <> · {t("pay.freeUnder").replace("{age}", String(event.freeChildAge))}</>
+                )}
                 {event.capacity !== null && (
                   <>
                     {" "}
@@ -691,7 +706,7 @@ ${html}</body></html>`);
               {
                 label: t("pay.stat.registrations"),
                 value: String(stats.registrations),
-                sub: peopleLabel(stats.adults, stats.children, lang) || "—",
+                sub: peopleLabel(stats.adults, stats.children, lang, stats.freeChildren) || "—",
               },
               { label: t("pay.stat.expected"), value: money(stats.expected), sub: `${stats.paid} ${t("pay.stat.paidCount")}` },
               { label: t("pay.stat.collected"), value: money(stats.collected), sub: t("pay.stat.collectedHint"), accent: "text-emerald-700" },
@@ -773,7 +788,7 @@ ${html}</body></html>`);
                     className={INPUT}
                   />
                 </div>
-                <div className="grid grid-cols-2 gap-2">
+                <div className={`grid gap-2 ${event?.freeChildAge ? "grid-cols-3" : "grid-cols-2"}`}>
                   <div>
                     <label className={LABEL}>{t("pay.reg.adults")}</label>
                     <input type="number" min={0} max={20} required value={regEditor.adults} onChange={(e) => updateRegEditor({ adults: e.target.value })} className={INPUT} />
@@ -782,6 +797,19 @@ ${html}</body></html>`);
                     <label className={LABEL}>{t("pay.reg.children")}</label>
                     <input type="number" min={0} max={20} required value={regEditor.children} onChange={(e) => updateRegEditor({ children: e.target.value })} className={INPUT} />
                   </div>
+                  {(event?.freeChildAge || Number(regEditor.freeChildren) > 0) && (
+                    <div>
+                      <label className={LABEL}>{t("pay.reg.freeChildren")}</label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={20}
+                        value={regEditor.freeChildren}
+                        onChange={(e) => updateRegEditor({ freeChildren: e.target.value })}
+                        className={INPUT}
+                      />
+                    </div>
+                  )}
                 </div>
                 <div>
                   <label className={LABEL}>{t("pay.reg.amountDue")}</label>
@@ -859,7 +887,7 @@ ${html}</body></html>`);
                         )}
                       </p>
                       <p className="text-xs text-slate-600 flex flex-wrap items-center gap-x-3 gap-y-1">
-                        <span>{peopleLabel(r.adults, r.children, lang)}</span>
+                        <span>{peopleLabel(r.adults, r.children, lang, r.freeChildren)}</span>
                         {r.email && (
                           <a href={`mailto:${r.email}`} className="flex items-center gap-1 hover:underline">
                             <Mail className="w-3.5 h-3.5" />

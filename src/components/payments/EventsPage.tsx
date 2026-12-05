@@ -1,12 +1,17 @@
 import React, { useEffect, useState } from "react";
 import { BadgeCheck, CalendarDays, CheckCircle2, Clock, Copy, KeyRound, MapPin, PartyPopper, Users } from "lucide-react";
-import { useTranslation } from "../../i18n/translations";
+import { useTranslation, TranslationKey } from "../../i18n/translations";
 import { PublicPaidEvent, computeAmountDue, formatEventDate, formatMoney } from "../../lib/eventPayments";
 import { MEMBER_STORAGE_KEY, memberAuth } from "../../lib/memberSession";
 import type { MemberRecord } from "../../types";
 
 const INPUT = "w-full px-3 py-2.5 rounded-lg border border-slate-300 bg-white text-sm text-slate-900";
 const LABEL = "block text-xs font-semibold text-slate-700 mb-1";
+
+// « Enfants de 7 à 17 ans » quand l'événement a un âge de gratuité, sinon « Enfants ».
+function childLabel(event: PublicPaidEvent, t: (key: TranslationKey) => string): string {
+  return event.freeChildAge ? t("events.childrenAged").replace("{age}", String(event.freeChildAge)) : t("events.children");
+}
 
 interface Confirmation {
   reference: string;
@@ -193,6 +198,7 @@ const RegistrationForm: React.FC<{ event: PublicPaidEvent }> = ({ event }) => {
   const [wantsMember, setWantsMember] = useState(false);
   const [adults, setAdults] = useState("1");
   const [children, setChildren] = useState("0");
+  const [freeChildren, setFreeChildren] = useState("0");
   const [website, setWebsite] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
@@ -221,13 +227,14 @@ const RegistrationForm: React.FC<{ event: PublicPaidEvent }> = ({ event }) => {
   const isMember = member !== null;
   const adultCount = Math.max(0, Number(adults) || 0);
   const childCount = Math.max(0, Number(children) || 0);
+  const freeChildCount = event.freeChildAge ? Math.max(0, Number(freeChildren) || 0) : 0;
   const total = computeAmountDue(event, isMember, adultCount, childCount);
   const money = (amount: number) => formatMoney(amount, lang);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
-    if (adultCount + childCount < 1) {
+    if (adultCount + childCount + freeChildCount < 1) {
       setError(t("events.errorPeople"));
       return;
     }
@@ -244,6 +251,7 @@ const RegistrationForm: React.FC<{ event: PublicPaidEvent }> = ({ event }) => {
           memberSession: member ? memberAuth(member) : null,
           adults: adultCount,
           children: childCount,
+          freeChildren: freeChildCount,
           website,
         }),
       });
@@ -393,7 +401,7 @@ const RegistrationForm: React.FC<{ event: PublicPaidEvent }> = ({ event }) => {
         </fieldset>
       )}
 
-      <div className="grid gap-3 grid-cols-2">
+      <div className={`grid gap-3 ${event.freeChildAge ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-2"}`}>
         <div>
           <label className={LABEL} htmlFor={`adults-${event.id}`}>
             {t("events.adults")} ({money(isMember ? event.priceMemberAdult : event.priceGuestAdult)})
@@ -402,10 +410,26 @@ const RegistrationForm: React.FC<{ event: PublicPaidEvent }> = ({ event }) => {
         </div>
         <div>
           <label className={LABEL} htmlFor={`children-${event.id}`}>
-            {t("events.children")} ({money(event.priceChild)})
+            {childLabel(event, t)} ({money(event.priceChild)})
           </label>
           <input id={`children-${event.id}`} required type="number" min={0} max={20} value={children} onChange={(e) => setChildren(e.target.value)} className={INPUT} />
         </div>
+        {event.freeChildAge && (
+          <div>
+            <label className={LABEL} htmlFor={`free-children-${event.id}`}>
+              {t("events.freeChildren").replace("{age}", String(event.freeChildAge))} ({t("events.free")})
+            </label>
+            <input
+              id={`free-children-${event.id}`}
+              type="number"
+              min={0}
+              max={20}
+              value={freeChildren}
+              onChange={(e) => setFreeChildren(e.target.value)}
+              className={INPUT}
+            />
+          </div>
+        )}
       </div>
 
       <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-900 text-white">
@@ -510,10 +534,16 @@ export const EventsPage: React.FC = () => {
                         <td className="px-4 py-2.5 text-slate-600">{t("events.priceGuest")}</td>
                         <td className="px-4 py-2.5 text-right font-bold">{money(event.priceGuestAdult)}</td>
                       </tr>
-                      <tr>
-                        <td className="px-4 py-2.5 text-slate-600">{t("events.priceChild")}</td>
+                      <tr className={event.freeChildAge ? "border-b border-slate-100" : undefined}>
+                        <td className="px-4 py-2.5 text-slate-600">{childLabel(event, t)}</td>
                         <td className="px-4 py-2.5 text-right font-bold">{event.priceChild === 0 ? t("events.free") : money(event.priceChild)}</td>
                       </tr>
+                      {event.freeChildAge && (
+                        <tr>
+                          <td className="px-4 py-2.5 text-slate-600">{t("events.freeChildren").replace("{age}", String(event.freeChildAge))}</td>
+                          <td className="px-4 py-2.5 text-right font-bold">{t("events.free")}</td>
+                        </tr>
+                      )}
                     </tbody>
                   </table>
                 </div>

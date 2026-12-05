@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { CalendarDays, MapPin, Users, CreditCard, Video, ArrowRight } from "lucide-react";
+import { CalendarDays, MapPin, Users, CreditCard, Video, ArrowRight, Clock } from "lucide-react";
 import { useTranslation } from "../i18n/translations";
 import { useLanguage } from "../i18n/LanguageContext";
 import {
@@ -11,6 +11,7 @@ import {
   OPEN_TO_ALL_ACTIVITY_IDS,
 } from "../lib/activity";
 import type { WorkshopCategory } from "../types";
+import { PublicPaidEvent, formatEventDate, formatMoney } from "../lib/eventPayments";
 
 interface PublicActivity {
   id: string;
@@ -111,6 +112,8 @@ export const UpcomingActivities: React.FC<{ onBecomeMember: () => void }> = ({ o
   const { t, lang } = useTranslation();
   const { localizePath } = useLanguage();
   const [activities, setActivities] = useState<PublicActivity[]>([]);
+  // Événements payants ouverts (Réveillon...) : inscription et paiement sur /evenements.
+  const [paidEvents, setPaidEvents] = useState<PublicPaidEvent[]>([]);
   const [openFormId, setOpenFormId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -118,9 +121,13 @@ export const UpcomingActivities: React.FC<{ onBecomeMember: () => void }> = ({ o
       .then((res) => (res.ok ? res.json() : Promise.reject()))
       .then((data) => setActivities(data.activities || []))
       .catch(() => setActivities([]));
+    fetch("/api/members/workshops/paid-events")
+      .then((res) => (res.ok ? res.json() : Promise.reject()))
+      .then((data) => setPaidEvents(data.events || []))
+      .catch(() => setPaidEvents([]));
   }, []);
 
-  if (activities.length === 0) return null;
+  if (activities.length === 0 && paidEvents.length === 0) return null;
 
   const locale = lang === "en" ? "en-CA" : "fr-CA";
   const isOpenToAll = (a: PublicActivity) => OPEN_TO_ALL_ACTIVITY_IDS.includes(a.id);
@@ -139,6 +146,9 @@ export const UpcomingActivities: React.FC<{ onBecomeMember: () => void }> = ({ o
         </div>
 
         <ul className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {paidEvents.map((e) => (
+            <PaidEventCard key={e.id} event={e} />
+          ))}
           {activities.map((a) => {
             const date = new Date(a.startsAt);
             const ageRange = formatAgeRange(a.minAge, a.maxAge, t);
@@ -225,7 +235,7 @@ export const UpcomingActivities: React.FC<{ onBecomeMember: () => void }> = ({ o
         </ul>
 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-2xl bg-emerald-950 text-white">
-          <p className="text-sm text-emerald-50 max-w-2xl">{t(activities.some(isOpenToAll) ? "upcoming.mixedAccess" : "upcoming.membersOnly")}</p>
+          <p className="text-sm text-emerald-50 max-w-2xl">{t(activities.some(isOpenToAll) || paidEvents.length > 0 ? "upcoming.mixedAccess" : "upcoming.membersOnly")}</p>
           <div className="flex flex-wrap gap-2 shrink-0">
             <button
               onClick={onBecomeMember}
@@ -244,5 +254,93 @@ export const UpcomingActivities: React.FC<{ onBecomeMember: () => void }> = ({ o
         </div>
       </div>
     </section>
+  );
+};
+
+// Carte d'un événement payant (onglet Paiements de l'admin) : tarifs et lien
+// vers /evenements, où se font l'inscription et le paiement Interac.
+const PaidEventCard: React.FC<{ event: PublicPaidEvent }> = ({ event }) => {
+  const { t, lang } = useTranslation();
+  const { localizePath } = useLanguage();
+  const locale = lang === "en" ? "en-CA" : "fr-CA";
+  const [y, m, d] = event.startsOn.split("-").map(Number);
+  const date = new Date(y, m - 1, d);
+  const money = (amount: number) => formatMoney(amount, lang).replace(/[,.]00(?=\s?\$|$)/, "");
+  const full = event.spotsLeft !== null && event.spotsLeft <= 0;
+  const adultPrice =
+    event.priceMemberAdult === event.priceGuestAdult
+      ? `${t("upcoming.paidAdult")} : ${money(event.priceGuestAdult)}`
+      : `${t("upcoming.paidAdult")} : ${money(event.priceMemberAdult)} (${t("upcoming.paidMember")}) · ${money(event.priceGuestAdult)}`;
+  const childLabel = event.freeChildAge
+    ? t("events.childrenAged").replace("{age}", String(event.freeChildAge))
+    : t("events.children");
+  const deadline = event.registrationDeadline
+    ? (() => {
+        const [dy, dm, dd] = event.registrationDeadline.split("-").map(Number);
+        return new Date(dy, dm - 1, dd).toLocaleDateString(locale, { day: "numeric", month: "long" });
+      })()
+    : null;
+
+  return (
+    <li className="flex gap-4 p-4 rounded-2xl border-2 border-amber-300 bg-amber-50">
+      <div className="shrink-0 w-16 rounded-xl bg-emerald-800 text-white flex flex-col items-center justify-center py-2.5" aria-hidden="true">
+        <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-200">
+          {date.toLocaleDateString(locale, { month: "short" }).replace(".", "")}
+        </span>
+        <span className="text-2xl font-extrabold leading-none tabular-nums">{date.getDate()}</span>
+        <span className="text-[10px] text-emerald-200 mt-0.5">{date.toLocaleDateString(locale, { weekday: "short" }).replace(".", "")}</span>
+      </div>
+
+      <div className="min-w-0 flex-1 space-y-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sun text-forest">{t("upcoming.openBadge")}</span>
+          {event.spotsLeft !== null && (
+            <span
+              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${full ? "bg-amber-100 text-amber-900" : "bg-emerald-100 text-emerald-800"}`}
+            >
+              {full ? t("events.full") : `${event.spotsLeft} ${t("upcoming.spotsLeft")}`}
+            </span>
+          )}
+        </div>
+        <h3 className="text-sm font-bold text-slate-900">{event.title}</h3>
+        <p className="text-xs text-slate-600 flex items-center gap-1.5 first-letter:uppercase">
+          <CalendarDays className="w-3.5 h-3.5 text-emerald-700 shrink-0" aria-hidden="true" />
+          {formatEventDate(event.startsOn, event.startTime, lang)}
+        </p>
+        {event.location && (
+          <p className="text-xs text-slate-600 flex items-center gap-1.5">
+            <MapPin className="w-3.5 h-3.5 text-emerald-700 shrink-0" aria-hidden="true" />
+            <span className="break-words">{event.location}</span>
+          </p>
+        )}
+        <p className="text-xs text-slate-600 flex items-start gap-1.5">
+          <CreditCard className="w-3.5 h-3.5 text-emerald-700 shrink-0 mt-0.5" aria-hidden="true" />
+          <span>
+            {adultPrice} · {childLabel} : {event.priceChild === 0 ? t("events.free") : money(event.priceChild)}
+            {event.freeChildAge && (
+              <>
+                {" "}
+                · {t("events.freeChildren").replace("{age}", String(event.freeChildAge))} : {t("events.free")}
+              </>
+            )}
+          </span>
+        </p>
+        {deadline && (
+          <p className="text-xs font-semibold text-red-700 flex items-center gap-1.5">
+            <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            {t("upcoming.paidDeadline").replace("{date}", deadline)}
+          </p>
+        )}
+        {!full && (
+          <Link
+            to={localizePath("/evenements")}
+            className="mt-1 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-sun hover:bg-amber-300 text-forest"
+          >
+            {t("upcoming.paidCta")}
+            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+          </Link>
+        )}
+      </div>
+    </li>
   );
 };

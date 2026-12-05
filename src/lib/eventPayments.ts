@@ -31,6 +31,8 @@ export interface PublicPaidEvent extends EventPrices {
   location: string | null;
   registrationDeadline: string | null;
   priceNote: string | null;
+  // Âge sous lequel un enfant est gratuit (ex. 7 : « moins de 7 ans ») ; null = pas de tarif tout-petit.
+  freeChildAge: number | null;
   interacEmail: string;
   interacQuestion: string | null;
   interacAnswer: string | null;
@@ -55,6 +57,8 @@ export interface AdminEventRegistration {
   memberId: string | null;
   adults: number;
   children: number;
+  // Enfants sous l'âge de gratuité : comptent dans les places, pas dans le montant.
+  freeChildren: number;
   amountDue: number;
   status: RegistrationStatus;
   amountPaid: number;
@@ -114,11 +118,23 @@ export function isValidAmount(value: unknown): value is number {
   );
 }
 
-export function peopleLabel(adults: number, children: number, lang: "fr" | "en" = "fr"): string {
+export function peopleLabel(adults: number, children: number, lang: "fr" | "en" = "fr", freeChildren = 0): string {
   const parts: string[] = [];
   if (adults) parts.push(lang === "en" ? `${adults} adult${adults > 1 ? "s" : ""}` : `${adults} adulte${adults > 1 ? "s" : ""}`);
   if (children) parts.push(lang === "en" ? `${children} child${children > 1 ? "ren" : ""}` : `${children} enfant${children > 1 ? "s" : ""}`);
+  if (freeChildren) {
+    parts.push(
+      lang === "en"
+        ? `${freeChildren} young child${freeChildren > 1 ? "ren" : ""} (free)`
+        : `${freeChildren} tout-petit${freeChildren > 1 ? "s" : ""} (gratuit)`
+    );
+  }
   return parts.join(" + ");
+}
+
+// Nombre de places occupées par une inscription.
+export function seatsFor(r: { adults: number; children: number; freeChildren?: number | null }): number {
+  return r.adults + r.children + (r.freeChildren || 0);
 }
 
 export function formatEventDate(startsOn: string, startTime: string | null, lang: "fr" | "en" = "fr"): string {
@@ -150,6 +166,7 @@ export interface ReceiptData {
   memberId: string | null;
   adults: number;
   children: number;
+  freeChildren?: number;
   amountDue: number;
   amountPaid: number;
   paidOn: string | null;
@@ -182,7 +199,7 @@ export function receiptText(r: ReceiptData): string {
     `Reçu de : ${r.fullName}${r.memberId ? ` (membre ${r.memberId})` : ""}`,
     `Événement : ${r.eventTitle} — ${r.eventDate}${r.eventLocation ? `, ${r.eventLocation}` : ""}`,
     `Référence d'inscription : ${r.reference}`,
-    `Participants : ${peopleLabel(r.adults, r.children)}`,
+    `Participants : ${peopleLabel(r.adults, r.children, "fr", r.freeChildren)}`,
     "",
     `Montant dû : ${formatMoney(r.amountDue)}`,
     `Montant reçu : ${formatMoney(r.amountPaid)}${r.paidOn ? ` le ${frenchDay(r.paidOn)}` : ""}${r.paymentMethod ? ` (${METHOD_LABELS[r.paymentMethod]})` : ""}`,
@@ -217,7 +234,7 @@ export function receiptHtml(r: ReceiptData): string {
       ${row("Événement", r.eventTitle)}
       ${row("Date de l'événement", `${r.eventDate}${r.eventLocation ? ` — ${r.eventLocation}` : ""}`)}
       ${row("Référence d'inscription", r.reference)}
-      ${row("Participants", peopleLabel(r.adults, r.children))}
+      ${row("Participants", peopleLabel(r.adults, r.children, "fr", r.freeChildren))}
     </table>
     <table style="width:100%;border-collapse:collapse;font-size:14px;margin-top:14px;border-top:1px solid #e2e8f0">
       ${row("Montant dû", formatMoney(r.amountDue))}
@@ -242,6 +259,7 @@ export interface PaymentInstructions {
   amountDue: number;
   adults: number;
   children: number;
+  freeChildren?: number;
   interacEmail: string;
   interacQuestion: string | null;
   interacAnswer: string | null;
@@ -255,7 +273,7 @@ export function paymentInstructionsText(p: PaymentInstructions, intro: string): 
     intro,
     "",
     `Événement : ${p.eventTitle} — ${p.eventDate}`,
-    `Participants : ${peopleLabel(p.adults, p.children)}`,
+    `Participants : ${peopleLabel(p.adults, p.children, "fr", p.freeChildren)}`,
     `Montant à payer : ${formatMoney(p.amountDue)}`,
     `Votre référence : ${p.reference}`,
     "",
