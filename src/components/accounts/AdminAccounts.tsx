@@ -222,7 +222,11 @@ export const AdminAccounts: React.FC<{ token: string; currentEmail: string }> = 
           <fieldset className="space-y-2">
             <legend className={LABEL}>{t("acc.permissions")}</legend>
             <p className="text-xs text-slate-500">
-              {editor.profile === "gestionnaire" ? t("acc.managerHint") : t("acc.permissionsHint")}
+              {editor.profile === "gestionnaire"
+                ? t("acc.managerHint")
+                : editor.profile === "invite"
+                  ? t("acc.guestHint")
+                  : t("acc.permissionsHint")}
             </p>
             <div className="flex flex-wrap gap-2">
               {ADMIN_PERMISSIONS.map((p) => {

@@ -21,7 +21,7 @@ export const ADMIN_PERMISSIONS = [
 ] as const;
 export type AdminPermission = (typeof ADMIN_PERMISSIONS)[number];
 
-export const ADMIN_PROFILES = ["gestionnaire", "secretariat", "tresorerie", "activites", "communication", "personnalise"] as const;
+export const ADMIN_PROFILES = ["gestionnaire", "secretariat", "tresorerie", "activites", "communication", "personnalise", "invite"] as const;
 export type AdminProfile = (typeof ADMIN_PROFILES)[number];
 
 // Droits de départ de chaque profil (modifiables ensuite compte par compte,
@@ -34,7 +34,15 @@ export const PROFILE_PERMISSIONS: Record<AdminProfile, AdminPermission[]> = {
   activites: ["workshops", "family", "planning", "assistant"],
   communication: ["messages", "surveys", "partners", "assistant"],
   personnalise: [],
+  // Compte invité partagé : tout consulter, rien modifier (lecture seule imposée
+  // par le serveur), sans la gestion des comptes ni le journal.
+  invite: ADMIN_PERMISSIONS.filter((p) => p !== "accounts" && p !== "journal"),
 };
+
+// Le profil invité est en lecture seule : le serveur refuse toute action qui modifie.
+export function isReadOnlyProfile(profile: unknown): boolean {
+  return profile === "invite";
+}
 
 // Postes du Bureau Exécutif et profil proposé pour chacun.
 export const BUREAU_POSITIONS: { position: string; profile: AdminProfile }[] = [
@@ -50,6 +58,7 @@ export const BUREAU_POSITIONS: { position: string; profile: AdminProfile }[] = [
   { position: "Présidente Commission féminine", profile: "activites" },
   { position: "Responsable communication", profile: "communication" },
   { position: "Webmestre", profile: "gestionnaire" },
+  { position: "Accès invité (temporaire)", profile: "invite" },
 ];
 
 export function isAdminProfile(value: unknown): value is AdminProfile {

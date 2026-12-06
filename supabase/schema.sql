@@ -859,7 +859,13 @@ revoke execute on function next_paid_event_receipt(uuid) from public, anon, auth
 -- ---------------------------------------------------------------------------
 alter table admins add column if not exists position text;
 alter table admins add column if not exists profile text not null default 'gestionnaire'
-  check (profile in ('gestionnaire', 'secretariat', 'tresorerie', 'activites', 'communication', 'personnalise'));
+  check (profile in ('gestionnaire', 'secretariat', 'tresorerie', 'activites', 'communication', 'personnalise', 'invite'));
+-- Profil « invite » : compte partagé en lecture seule, prêté temporairement
+-- (ouvert / fermé par Réactiver / Suspendre). Contrainte refaite pour les bases
+-- où la colonne existait déjà sans ce profil.
+alter table admins drop constraint if exists admins_profile_check;
+alter table admins add constraint admins_profile_check
+  check (profile in ('gestionnaire', 'secretariat', 'tresorerie', 'activites', 'communication', 'personnalise', 'invite'));
 alter table admins add column if not exists permissions text[] not null default '{}';
 alter table admins add column if not exists invited_by text;
 alter table admins add column if not exists last_login_at timestamptz;

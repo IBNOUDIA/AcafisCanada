@@ -208,6 +208,10 @@ export async function runAdminAction(action: string, rawBody: unknown, ip: strin
   if (permission !== null && !admin.permissions.includes(permission)) {
     return { status: 403, body: { code: "forbidden", error: "Votre profil ne donne pas accès à cette section. Voyez avec un Gestionnaire du Bureau." } };
   }
+  // Accès invité : consultation seulement (listes, aperçus, Kocc Barma), y compris le mot de passe.
+  if (admin.readOnly && !isReadOnly(action)) {
+    return { status: 403, body: { code: "read_only", error: "Accès invité en lecture seule : vous pouvez consulter, mais pas modifier." } };
+  }
 
   const result = await handler(body, { ip, admin });
   if (result.status >= 200 && result.status < 300 && !isReadOnly(action)) {

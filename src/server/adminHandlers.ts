@@ -5,7 +5,7 @@ import { checkRateLimit, RATE_LIMIT_ERROR } from "./rateLimit.js";
 import { isValidEmail } from "./validation.js";
 import { promoteWaitlist } from "./waitlist.js";
 import { getResendClient, EMAIL_FROM } from "./email.js";
-import { AdminPermission, effectivePermissions } from "../lib/adminRoles.js";
+import { AdminPermission, effectivePermissions, isReadOnlyProfile } from "../lib/adminRoles.js";
 
 interface HandlerResult<T> {
   status: number;
@@ -29,6 +29,7 @@ export interface AdminIdentity {
   name: string;
   profile: string;
   permissions: AdminPermission[];
+  readOnly: boolean;
 }
 
 interface AdminSessionVerification {
@@ -88,6 +89,7 @@ export function identityFromRow(admin: Record<string, any>): AdminIdentity {
     name: admin.name,
     profile: admin.profile ?? "gestionnaire",
     permissions: effectivePermissions(admin.profile, admin.permissions),
+    readOnly: isReadOnlyProfile(admin.profile),
   };
 }
 

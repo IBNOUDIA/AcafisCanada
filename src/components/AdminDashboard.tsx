@@ -276,7 +276,7 @@ export const AdminDashboard: React.FC = () => {
         const me = await res.json();
         setSession((prev) => {
           if (!prev) return prev;
-          const next = { ...prev, name: me.name, profile: me.profile, permissions: me.permissions };
+          const next = { ...prev, name: me.name, profile: me.profile, permissions: me.permissions, readOnly: me.readOnly === true };
           localStorage.setItem(ADMIN_SESSION_KEY, JSON.stringify(next));
           return next;
         });
@@ -825,6 +825,12 @@ export const AdminDashboard: React.FC = () => {
             </button>
           </div>
         </div>
+
+        {session.readOnly && (
+          <p className="text-sm font-semibold text-amber-900 bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3">
+            {t("admin.readOnlyBanner")}
+          </p>
+        )}
 
         <div className="flex flex-wrap gap-2">
           {TABS.map((tabDef) => (
