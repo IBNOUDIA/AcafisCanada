@@ -183,7 +183,7 @@ async function sendInvite(email: string, name: string, invitedBy: AdminIdentity)
       text: [
         `Bonjour ${name},`,
         "",
-        `${invitedBy.name} vous a créé un accès à l'espace admin du site d'ACAFIS Canada (tableau de bord du Bureau Exécutif).`,
+        `${invitedBy.name} vous envoie votre accès à l'espace admin du site d'ACAFIS Canada (tableau de bord du Bureau Exécutif).`,
         "",
         `Choisissez votre mot de passe avec ce lien, valable ${INVITE_TTL_DAYS} jours :`,
         link,
@@ -196,7 +196,7 @@ async function sendInvite(email: string, name: string, invitedBy: AdminIdentity)
       ].join("\n"),
       html: `<div style="font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:0 auto;color:#0f172a">
   <p>Bonjour ${escapeHtml(name)},</p>
-  <p>${escapeHtml(invitedBy.name)} vous a créé un accès à l'espace admin du site d'ACAFIS Canada (tableau de bord du Bureau Exécutif).</p>
+  <p>${escapeHtml(invitedBy.name)} vous envoie votre accès à l'espace admin du site d'ACAFIS Canada (tableau de bord du Bureau Exécutif).</p>
   <p style="margin:24px 0"><a href="${link}" style="background:#065f46;color:#fff;padding:12px 20px;border-radius:10px;text-decoration:none;font-weight:bold">Choisir mon mot de passe</a></p>
   <p style="font-size:13px;color:#475569">Ce lien est valable ${INVITE_TTL_DAYS} jours. Vous vous connecterez ensuite sur <a href="https://www.acafis.ca/admin/connexion">acafis.ca/admin/connexion</a> avec cette adresse courriel.</p>
   <p style="font-size:13px;color:#475569">Si vous n'attendiez pas ce message, ignorez-le simplement.</p>

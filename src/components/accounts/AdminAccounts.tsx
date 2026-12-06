@@ -294,14 +294,19 @@ export const AdminAccounts: React.FC<{ token: string; currentEmail: string }> = 
                   <Pencil className="w-3.5 h-3.5" />
                   {t("acc.editBtn")}
                 </button>
-                {a.isActive && a.invitePending && (
+                {/* Invitation en attente : la renvoyer. Compte déjà actif (mot de passe oublié,
+                    jamais connecté) : envoyer un lien pour choisir un mot de passe. */}
+                {a.isActive && (a.invitePending || !isMe) && (
                   <button
                     disabled={busy}
-                    onClick={() => run("accounts-invite", { email: a.email }, t("acc.invitedNotice").replace("{email}", a.email))}
+                    onClick={() => {
+                      if (!a.invitePending && !window.confirm(t("acc.passwordLinkConfirm").replace("{name}", a.name))) return;
+                      run("accounts-invite", { email: a.email }, t("acc.invitedNotice").replace("{email}", a.email));
+                    }}
                     className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-100 text-amber-900 hover:bg-amber-200 disabled:opacity-60 cursor-pointer"
                   >
                     <Send className="w-3.5 h-3.5" />
-                    {t("acc.resendInvite")}
+                    {a.invitePending ? t("acc.resendInvite") : t("acc.passwordLink")}
                   </button>
                 )}
                 {!isMe &&
