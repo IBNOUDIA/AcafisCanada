@@ -39,3 +39,32 @@ jobs:
 
       - name: Compiler le site
         run: npm run build
+
+  e2e:
+    name: Parcours Réveillon (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Installer les dépendances
+        run: npm install --no-audit --no-fund
+
+      - name: Installer le navigateur Chromium
+        run: npx playwright install --with-deps chromium
+
+      # Le site compilé tourne en local et l'API est simulée : ni base ni courriel.
+      - name: Lancer les tests de bout en bout
+        run: npm run test:e2e
+
+      - name: Garder le rapport en cas d'échec
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapport-playwright
+          path: playwright-report/
+          retention-days: 7
