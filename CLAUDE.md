@@ -21,6 +21,7 @@ Répondre et écrire en français ; l'interface du site est bilingue FR/EN.
 
 - `npm run dev` : serveur local (tsx server.ts).
 - `npx tsc --noEmit` : vérification des types (script `lint`). À lancer avant chaque commit.
+- `npm test` : tests Vitest (`tests/`, sans réseau ni base : les accès Supabase sont remplacés par des doublures). GitHub Actions (`.github/workflows/ci.yml`) lance types, tests et compilation à chaque push.
 - `npx vite build` : compilation. Le build Vercel est défini dans `vercel.json` (`buildCommand`), pas dans `package.json`.
 - Statut d'un déploiement : `gh` n'est pas connecté ; utiliser l'API publique
   `https://api.github.com/repos/IBNOUDIA/AcafisCanada/commits/<sha>/status`.

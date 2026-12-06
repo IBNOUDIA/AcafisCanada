@@ -1,0 +1,41 @@
+# Intégration continue : à chaque push et chaque pull request, GitHub vérifie
+# les types, lance les tests et compile le site. Un échec apparaît en rouge
+# sur le commit, avant la fusion dans main.
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verifier:
+    name: Types, tests et compilation
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # Le dépôt ne suit pas package-lock.json (.gitignore) : npm install, comme Vercel.
+      - name: Installer les dépendances
+        run: npm install --no-audit --no-fund
+
+      - name: Vérifier les types (TypeScript)
+        run: npm run lint
+
+      - name: Lancer les tests (Vitest)
+        run: npm test
+
+      - name: Compiler le site
+        run: npm run build
